@@ -182,6 +182,11 @@ var rules := RSGolfRules.new()
 var events: Array[RSGolfRules.Event] = []  ## reused at 120 Hz; entries exist only on contact
 var ball: MeshInstance3D
 var visual: Visual
+var rig: RSGolferRig
+var replay := RSGolfReplay.new()
+var bot := RSGolfBot.new()
+var stance := Vector3.ZERO
+var putting_stroke := false
 var camera := RSGolfCamera.new()
 var swing := RSGolfSwing.new()
 var stick := RSTiltStick.new()
@@ -217,6 +222,7 @@ func reset(pars: PackedInt32Array, slot: int) -> void:
 	events.clear()
 	reach_index = 2
 	motion.freeze()
+	replay.clear()
 	bot_ticks = 0
 	_command_seq = 0
 	_shot = null
@@ -230,6 +236,7 @@ func start_hole(index: int, tee: Vector3, world: RSGolfWorld) -> bool:
 		return false
 	cancel_input()
 	events.clear()
+	replay.discard()
 	bot_ticks = 0
 	_shot = null
 	return true
@@ -257,13 +264,13 @@ func cancel_input() -> void:
 	_command = null
 
 
-func launch(target: Vector3) -> bool:
+func launch(target: Vector3, bot_putt := false) -> bool:
 	if not requested:
 		return false
 	requested = false
 	var manual := human_shot.x > 0.0
 	var aimed := _aim.aim(_world, position, target, club if manual else reach_index,
-		stroke_mode if manual else -1, human_shot.z)
+		stroke_mode if manual else (RSGolfShot.Mode.PUTT if bot_putt else -1), human_shot.z)
 	human_shot = Vector3.ZERO
 	if not aimed:
 		_command = null
