@@ -29,7 +29,7 @@ var _round_players: Array = []
 var _accumulator := 0.0
 var physics_world: RSGolfWorld
 var _aim_support := RSGolfWorldHit.new()
-var _audio := RSGolfAudio.new()
+var _audio: RSGolfAudio
 
 
 func _game_name() -> String:
@@ -44,8 +44,8 @@ func _how_to_play() -> String:
 	return tr("倾斜瞄准，A 选杆，C 切换打法。按住 B 挥动，松开击球。三洞一局，每洞 150 秒，全员完成后换洞。")
 
 
-func can_record(_p: Player) -> bool:
-	return false  # The hidden module begins keeping official records at launch in M4.
+func can_record(p: Player) -> bool:
+	return RSCatalog.module(game_id()) != null and super.can_record(p)
 
 
 func _maps() -> Array:
@@ -57,6 +57,7 @@ func _map_info(_i: int) -> String:
 
 
 func _setup_world() -> void:
+	_audio = RSGolfAudio.new()
 	add_child(_audio)
 	lobby_cam.far = 1800.0
 	ControllerHub.controller_disconnected.connect(_on_controller_disconnected)
