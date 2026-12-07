@@ -3,7 +3,6 @@ extends RSPartyGame
 ## Simultaneous golf with independent physical balls, cameras and gesture state per player.
 
 const BALL_RADIUS := RSGolfBall.RADIUS  ## physical radius, m; presentation has a separate pixel floor
-const BOT_TICKS := 180    ## 1.5 effective play seconds before a bot shot
 const BOT_FINISH_SPEED := 4.0  ## maximum presentation speed after every human has finished
 const CARD_SECONDS := 6.0 ## maximum scorecard hold, seconds
 const CARD_MINIMUM := 2.0
@@ -12,6 +11,10 @@ const NEXT_INTRO := 2.0
 const AIM_RATE := PI / 6.0 ## maximum radians per second
 const STEP := 1.0 / RSGolfRules.HZ  ## effective play seconds
 const TICK_EPS := 1e-10  ## seconds; floating-point comparison tolerance, debt is retained
+const PODIUM_STEPS := [[0.0, 0.74], [-1.55, 0.50], [1.55, 0.31]]
+const PODIUM_ENTRY := 1.6 ## seconds
+const FACE_OFFSET := 0.67 ## metres between the player's stance and the ball
+const FOLLOW_SECONDS := 0.52
 
 var course: RSGolfCourse
 var hole_index := 0
@@ -30,6 +33,13 @@ var _accumulator := 0.0
 var physics_world: RSGolfWorld
 var _aim_support := RSGolfWorldHit.new()
 var _audio: RSGolfAudio
+var _podium: RSPodium
+var _podium_order: Array = []
+var _podium_at := 0.0
+var _replay_at := 0.0
+var _replay_end := 0.0
+var _podium_on := false
+var _think_ticks := 180
 
 
 func _game_name() -> String:
@@ -84,9 +94,10 @@ func _load_map(index: int) -> void:
 	_accumulator = 0.0
 	_reset_presentation()
 	_configure_physics()
-	var tee := course.tee_pos(0)
-	lobby_cam.position = tee + Vector3(35.0, 38.0, 45.0)
-	lobby_cam.look_at(tee + course.tee_dir(0) * 65.0)
+	_podium = RSPodium.new()
+	_world.add_child(_podium)
+	_podium.configure(PODIUM_STEPS, Vector2(1.24, 1.2), Vector3(2.9, 0.0, 0.2), 1.45, font, 0.08)
+	_lobby_camera()
 	for p: Player in players.values():
 		_state(p).reset(_pars, p.c.player)
 		_place(p)
@@ -99,6 +110,11 @@ func _player_added(p: Player) -> void:
 	state.visual = RSGolfState.Visual.new(self, color_of(p), 1 << p.c.player)
 	state.camera.create_line(self, 1 << p.c.player, color_of(p))
 	state.ball = state.visual.ball
+	state.rig = RSGolferRig.new()
+	state.rig.avatar = avatar_of(p)
+	state.rig.tint = color_of(p)
+	add_child(state.rig)
+	state.rig.set_layers(1 << p.c.player)
 	_place(p)
 
 
@@ -106,6 +122,7 @@ func _player_removed(p: Player) -> void:
 	_round_players.erase(p)
 	_state(p).visual.release()
 	_state(p).camera.release()
+	_state(p).rig.queue_free()
 	p.data = null
 
 
@@ -117,11 +134,14 @@ func _round_started(_ordered: Array) -> void:
 	_accumulator = 0.0
 	_round_players = ordered()
 	_reset_presentation()
+	_reset_results()
+	_think_ticks = roundi(RSGolfBot.think_seconds(bot_error()) * RSGolfRules.HZ)
 	results_delay = 0.0
 	ui.results_on_right(false)
 	_configure_physics()
 	for p: Player in players.values():
 		_state(p).reset(_pars, p.c.player)
+		_state(p).bot.reset(20261207 + map_index * 701 + p.c.player * 997)
 		_place(p)
 
 
@@ -131,6 +151,9 @@ func _place(p: Player) -> void:
 		return
 	_state(p).visual.reset()
 	_state(p).camera.reset()
+	_state(p).ball.show()
+	_state(p).rig.set_layers(1 << p.c.player)
+	_state(p).stance = _state(p).position
 	_prepare_aim(p)
 	_sync_ball(p)
 	_send_status(p)
@@ -234,7 +257,7 @@ func _play_tick() -> void:
 			state.cancel_input()
 		elif p.fake and state.rules.ready():
 			state.bot_ticks += 1
-			if skip_bot_wait or state.bot_ticks >= BOT_TICKS:
+			if skip_bot_wait or state.bot_ticks >= _think_ticks:
 				state.arm(hole_tick)
 				state.request(hole_tick)
 		if state.requested:
@@ -247,6 +270,7 @@ func _play_tick() -> void:
 			elif motion_before == RSGolfBall.Mode.FLIGHT and state.motion.mode == RSGolfBall.Mode.ROLL:
 				_audio.land()
 		state.rules.resolve_tick(next_tick, state.events)
+		_capture_replay(state, next_tick)
 		state.after_tick()
 		if not was_ready and state.rules.ready():
 			_prepare_aim(p)
@@ -259,7 +283,7 @@ func _play_tick() -> void:
 	hole_tick = next_tick
 	if complete:
 		if hole_index == course.hole_count() - 1:
-			results_delay = RSGolfCamera.CUP_SECONDS if just_holed else 0.0
+			_replay_at = RSGolfCamera.CUP_SECONDS if just_holed else 0.0
 			finish_round()
 		else:
 			_collect_scorecard()
@@ -391,19 +415,84 @@ func _shoot(p: Player) -> void:
 	var reach: float = RSGolfState.REACHES[state.reach_index]
 	var target := course.aim_point(hole_index, state.position, reach)
 	var manual := state.human_shot.x > 0.0
+	var lie := course.lie_at(state.position)
+	var putting := state.stroke_mode == RSGolfShot.Mode.PUTT if manual else (
+		(RSGolfShot.is_puttable(lie) or lie == RSGolfCourse.Lie.TEE)
+		and _flat(target - state.position).length() <= RSGolfShot.PUTT_REACH)
 	if manual:
 		var aim := state.heading.rotated(Vector3.UP, state.human_shot.y)
 		target = state.position + aim * state.target_distance * state.human_shot.x
+	elif p.fake:
+		var normal := course.surface.geometric_normal_at(state.position.x, state.position.z)
+		var adjusted := state.bot.adjust_target(state.position, target, physics_world.wind,
+			normal, putting, bot_error(), bot_ability())
+		if physics_world.support(adjusted, BALL_RADIUS, _aim_support):
+			target = adjusted
 	if physics_world.support(target, BALL_RADIUS, _aim_support):
 		target = _aim_support.centre
 	elif not manual:
 		state.cancel_input()
-		push_error("RSGolfGame: shot target has no terrain support")
 		return
-	if state.launch(target):
+	var start := state.position
+	if state.launch(target, p.fake and putting):
+		var aim := _flat(target - start)
+		if aim.length_squared() > 0.001:
+			state.heading = aim.normalized()
+		state.stance = start
+		state.putting_stroke = putting
+		_move_rig(p)
+		state.rig.pose(RSGolferRig.Move.PUTT if putting else RSGolferRig.Move.DELIVERY, 1.0, p.c.left_handed())
+		state.replay.begin(start, state.heading, state.rules.stroke_count(), lie == RSGolfCourse.Lie.TEE, putting)
+		state.replay.capture(hole_elapsed, start, state.motion.mode, state.rig, true)
 		if not benchmark_mode:
-			_audio.shot(state.motion.mode == RSGolfBall.Mode.ROLL)
+			_audio.shot(putting)
 		_send_status(p)
+
+
+func _capture_replay(state: RSGolfState, next_tick: int) -> void:
+	if not state.replay.recording():
+		return
+	var outcome := state.motion.outcome
+	var time := float(next_tick) / RSGolfRules.HZ
+	state.replay.capture(time, state.position, state.motion.mode, state.rig, outcome >= 0)
+	if outcome == RSGolfRules.Outcome.HOLED or outcome == RSGolfRules.Outcome.REST:
+		state.replay.finish(state.position, outcome == RSGolfRules.Outcome.HOLED)
+	elif outcome >= 0 or state.done:
+		state.replay.discard()
+
+
+func _move_rig(p: Player) -> void:
+	var state := _state(p)
+	var side := -1.0 if p.c.left_handed() else 1.0
+	var toward_ball := state.heading.cross(Vector3.UP) * side
+	var at := state.stance - toward_ball * FACE_OFFSET
+	if course.surface.contains_xz(at.x, at.z):
+		at.y = course.surface.height_at(at.x, at.z)
+	state.rig.global_transform = Transform3D(Basis.looking_at(toward_ball), at)
+
+
+func _pose_rig(p: Player) -> void:
+	var state := _state(p)
+	var move := RSGolferRig.Move.WAIT
+	var progress := 1.0
+	if state.done:
+		move = RSGolferRig.Move.CELEBRATE if state.motion.mode == RSGolfBall.Mode.HOLED else RSGolferRig.Move.DISAPPOINTED
+	elif state.flying and state.motion.age_ticks <= FOLLOW_SECONDS * RSGolfRules.HZ:
+		progress = float(state.motion.age_ticks) / (FOLLOW_SECONDS * RSGolfRules.HZ)
+		move = RSGolferRig.Move.PUTT if state.putting_stroke else RSGolferRig.Move.FOLLOW_THROUGH
+		if state.putting_stroke:
+			progress = 0.5 + progress * 0.5
+	elif state.rules.ready():
+		state.stance = state.position
+		move = RSGolferRig.Move.ADDRESS
+		if state.stroke_mode == RSGolfShot.Mode.PUTT:
+			move = RSGolferRig.Move.PUTT
+			progress = 0.5 - state.swing.backswing * 0.5
+		elif state.armed:
+			move = RSGolferRig.Move.DELIVERY if state.swing.delivering else RSGolferRig.Move.BACKSWING
+			progress = 1.0 - state.swing.backswing if state.swing.delivering else state.swing.backswing
+	_move_rig(p)
+	state.rig.pose(move, progress, p.c.left_handed())
 
 
 func _sync_ball(p: Player, delta := 0.0) -> void:
@@ -416,6 +505,7 @@ func _sync_ball(p: Player, delta := 0.0) -> void:
 	else:
 		state.camera.hide_aim()
 	state.visual.update(at, state.motion.mode, state.done, p.cam, course.surface, delta)
+	_pose_rig(p)
 
 
 func _configure_physics() -> void:
@@ -497,11 +587,6 @@ func _collect_scorecard() -> void:
 		_scorecard.append(entry)
 
 
-func _to_lobby() -> void:
-	_audio.stop()
-	super._to_lobby()
-
-
 func go_menu() -> void:
 	_audio.stop()
 	super.go_menu()
@@ -513,19 +598,128 @@ func finish_round() -> void:
 	_audio.stop()
 	_collect_scorecard()
 	ui.results_on_right(true)
+	var longest := 0.0
+	for p: Player in _round_players:
+		longest = maxf(longest, _state(p).replay.prepare())
+	_replay_end = _replay_at + longest
+	_podium_at = _replay_at + RSReplay.lead_out(longest, RSGolfReplay.PLAY_SECONDS)
+	_podium_on = false
+	results_delay = _podium_at + PODIUM_ENTRY
 	super.finish_round()
 
 
+func _reset_results() -> void:
+	_podium_order.clear()
+	_replay_at = 0.0
+	_replay_end = 0.0
+	_podium_at = 0.0
+	_podium_on = false
+	if is_instance_valid(_podium):
+		_podium.reset()
+
+
+func _lobby_camera() -> void:
+	var tee := course.tee_pos(0)
+	lobby_cam.position = tee + Vector3(35.0, 38.0, 45.0)
+	lobby_cam.look_at(tee + course.tee_dir(0) * 65.0)
+	lobby_cam.fov = 55.0
+
+
+func _to_lobby() -> void:
+	_audio.stop()
+	_reset_results()
+	_lobby_camera()
+	for p: Player in players.values():
+		_state(p).rig.set_layers(1 << p.c.player)
+	super._to_lobby()
+
+
 func _results_process(delta: float) -> void:
-	if phase_time < results_delay:
+	if phase_time < _replay_at:
 		for p: Player in _round_players:
 			_sync_ball(p, delta)
+	elif phase_time < _podium_at:
+		for p: Player in _round_players:
+			_play_replay(p, delta)
+	else:
+		if not _podium_on:
+			_start_podium()
+		_pose_podium()
+
+
+func _play_replay(p: Player, delta: float) -> void:
+	var state := _state(p)
+	var tape := state.replay
+	if not tape.player.sample(minf(phase_time, _replay_end) - _replay_at, RSGolfReplay.SPEED):
+		return
+	var at := tape.draw_pose(state.rig)
+	var eye := at - tape.direction * 3.5 + tape.direction.cross(Vector3.UP) * 2.5 + Vector3.UP * 1.9
+	if course.surface.contains_xz(eye.x, eye.z):
+		eye.y = maxf(eye.y, course.surface.height_at(eye.x, eye.z) + 0.55)
+	p.cam.global_position = eye
+	p.cam.look_at(at)
+	var mode: RSGolfBall.Mode = tape.player.a["mode"]
+	state.visual.update(at, mode, false, p.cam, course.surface, delta)
+
+
+func _start_podium() -> void:
+	_podium_on = true
+	for p: Player in _round_players:
+		var state := _state(p)
+		state.visual.reset()
+		state.ball.hide()
+	_podium_order = ranked_players()
+	var scores := PackedInt64Array()
+	for p: Player in _podium_order:
+		scores.append(p.score)
+	_podium.present(scores)
+	var away := course.tee_dir(hole_index).cross(Vector3.UP)
+	var at := course.pin_pos(hole_index) + away * 6.5
+	if course.surface.contains_xz(at.x, at.z):
+		at.y = course.surface.height_at(at.x, at.z)
+	_podium.global_position = at
+	views.hide()
+	lobby_cam.current = true
+	lobby_cam.fov = 43.0
+	lobby_cam.global_position = at + Vector3(0.0, 2.6, 8.0)
+	lobby_cam.look_at(at + Vector3.UP * 1.15)
+	_podium.fit_left(lobby_cam)
+	for i in _podium_order.size():
+		var p: Player = _podium_order[i]
+		var rig := _state(p).rig
+		rig.global_position = _podium.spot(i)
+		rig.look_at(Vector3(lobby_cam.global_position.x, rig.global_position.y, lobby_cam.global_position.z))
+		rig.set_layers(1)
+
+
+func _pose_podium() -> void:
+	var progress := smoothstep(0.0, PODIUM_ENTRY, phase_time - _podium_at)
+	for i in _podium_order.size():
+		var p: Player = _podium_order[i]
+		var move := RSGolferRig.Move.CELEBRATE if _podium.rank(i) == 1 else RSGolferRig.Move.WAIT
+		_state(p).rig.pose(move, progress, p.c.left_handed())
 
 
 func _draw_hud(h: PlayerHud, p: Player, k: float) -> void:
-	if phase != Phase.PLAY or card_elapsed >= 0.0 or intro_elapsed >= 0.0 or p.data == null:
+	if p.data == null:
 		return
 	var state := _state(p)
+	if phase == Phase.RESULTS and phase_time >= _replay_at and phase_time < _replay_end:
+		var label := ""
+		match state.replay.kind:
+			RSGolfReplayChoice.Kind.ACE:
+				label = tr("一杆进洞回放")
+			RSGolfReplayChoice.Kind.LONG_PUTT:
+				label = tr("进洞推杆回放")
+			RSGolfReplayChoice.Kind.DRIVE:
+				label = tr("开球回放")
+			RSGolfReplayChoice.Kind.FIRST_VALID:
+				label = tr("最佳一杆回放")
+		if not label.is_empty():
+			draw_pill(h, label, Vector2(h.size.x * 0.5, 69.0 * k), 21.0 * k, RSUi.ACCENT)
+		return
+	if phase != Phase.PLAY or card_elapsed >= 0.0 or intro_elapsed >= 0.0:
+		return
 	RSGolfHud.draw_player(self, h, state, hole_index, _pars[hole_index],
 		_flat(course.pin_pos(hole_index) - state.position).length(), course.lie_at(state.position),
 		physics_world.wind, p.cam, k)

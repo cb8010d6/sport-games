@@ -1936,5 +1936,86 @@
     "license": "MIT",
     "evidence": "docs/ASSET_PROVENANCE.md#maintainer-declared-ai-originals",
     "basis": "maintainer-declaration"
+  },
+  {
+    "path": "game/assets/shared/characters/outfits/skate/avatar0.bin",
+    "bytes": 1043376,
+    "sha256": "225ec5828b1081ec798a97cec969f3e907f04b4a8a53db32438640b488e840fa",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/eyebrow001_diffuse.png",
+    "bytes": 89619,
+    "sha256": "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/eyelashes01_diffuse.png",
+    "bytes": 91600,
+    "sha256": "4b69c0fff2648874460e9caf80c31413c444218a5c50afebc425aeaa65484a35",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/male_casualsuit06_diffuse.png",
+    "bytes": 1923464,
+    "sha256": "e9a581e0d4eb64c7a031886f2faf109a4703a3046a5fcc97ea9ce9112e99a344",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/male_casualsuit06_normal.png",
+    "bytes": 2235477,
+    "sha256": "ccdbf48a86eb922f5ccf38a7d3dc9de8828a6460c687eb84dacf8315d079a343",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/rs_darkbrown_eye.png",
+    "bytes": 791948,
+    "sha256": "c363d083f8becaf512a983292925f727e510af5aebae87fbc24f3d22a2252eae",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/shoes05_diffuse.png",
+    "bytes": 1291907,
+    "sha256": "7fe5ea2600f6578cdf017da3392ae13aedabea8e8cc1dd6302a8f57e8fb7e5af",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/short02_diffuse.png",
+    "bytes": 3553543,
+    "sha256": "47fe33831a3929567c733356dd66243116e05df2ace1f884ddca0080b728229f",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
+  },
+  {
+    "path": "game/assets/shared/characters/textures/young_caucasian_male_diffuse.png",
+    "bytes": 3693828,
+    "sha256": "862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/shared/CREDITS.md"
   }
 ]

@@ -1,6 +1,8 @@
 """Blender (headless) script: build the skate game's riders with MPFB2 (MakeHuman for Blender,
 CC0 base mesh and system assets) and export each as a rigged .glb for Godot.
 
+Superseded by make_character.py. Retained until the existing character assets migrate.
+
     set BLENDER_USER_RESOURCES=%CD%/tools/blender_user
     blender --background --python tools/blender/make_skaters.py -- out_dir [variant ...]
 

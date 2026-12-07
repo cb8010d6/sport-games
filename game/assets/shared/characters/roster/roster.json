@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "avatars": [
+    {
+      "id": 0, "gender": 1.0, "race": "caucasian", "skin": "young_caucasian_male", "eyes": "darkbrown",
+      "hair": "short02", "brows": "eyebrow001", "height": 0.55, "muscle": 0.6, "weight": 0.45
+    },
+    {
+      "id": 1, "gender": 0.0, "race": "asian", "skin": "young_asian_female", "eyes": "brownlight",
+      "hair": "ponytail01", "brows": "eyebrow010", "height": 0.45, "muscle": 0.5, "weight": 0.42
+    },
+    {
+      "id": 2, "gender": 1.0, "race": "african", "skin": "young_african_male", "eyes": "darkbrown",
+      "hair": "short04", "brows": "eyebrow002", "height": 0.6, "muscle": 0.62, "weight": 0.5
+    },
+    {
+      "id": 3, "gender": 0.0, "race": "caucasian", "skin": "young_caucasian_female", "eyes": "bluegreen",
+      "hair": "bob01", "brows": "eyebrow012", "height": 0.5, "muscle": 0.55, "weight": 0.4
+    }
+  ]
+}

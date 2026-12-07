@@ -45,7 +45,8 @@
 | 阶段 | 任务 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
 | [T0](../TABLE_TENNIS_DESIGN.md) | 与 #139 对齐已批准设计、阶段依赖和验收 | 已合并 | #139 | 设计文档 |
-| [T1+T2](../TABLE_TENNIS_DESIGN.md) | 两人单打、规则与固定步长球路 | 已提 PR #153 | T0 | 乒乓球 |
+| [T1+T2](../TABLE_TENNIS_DESIGN.md) | 两人单打、规则与固定步长球路 | 已合并 | T0 | 乒乓球 |
+| [T3](../TABLE_TENNIS_DESIGN.md) | 体感发球与回球、挥拍时机 | 已合并 | T1+T2 | 乒乓球 |
 
 ## #39 框架：新项目共用玩法模块（F5–F10）
 
@@ -107,12 +108,12 @@
 | [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 已合并 | — | 素材文档 + 工具 |
 | [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 已合并 | — | 工具 |
 | [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 已合并 | — | 工具 |
-| [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 待领 | — | 工具（Blender） |
-| [58-05](58-05-rs-outfit.md) | `RSOutfit`：阵容路径、服装材质槽 | 待领 | 58-04 的目录约定 | 框架 |
+| [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 已合并 | — | 工具（Blender） |
+| [58-05](58-05-rs-outfit.md) | `RSOutfit`：阵容路径、服装材质槽 | 已合并 | 58-04 的目录约定 | 框架 |
 | [58-06](58-06-character-migration.md) | 滑板 / 滑雪 / 篮球改用共享阵容，删旧角色 | 待领 | 58-04、58-05、53-05 | 素材 + 项目 |
 | [58-07](58-07-outfits-court.md) | 乒乓 / 网球 / 沙排服装 | 待领 | 58-04 | 素材 |
 | [58-08](58-08-outfits-boxing-jetski.md) | 拳击 / 水上摩托服装、裁判 NPC | 待领 | 58-04、58-02 | 素材 |
-| [58-09](58-09-pose-reference.md) | 网球等关键姿态数据（Poses 02） | 待领 | — | 素材 |
+| [58-09](58-09-pose-reference.md) | 网球等关键姿态数据（Poses 02） | 已合并 | — | 素材 |
 | [58-10](58-10-venue-props.md) | 灯具、围栏、场边家具（Poly Haven）+ `RSProps` 键 | 待领 | 58-02 | 素材 + 框架（只加键） |
 | [58-11](58-11-acg-materials.md) | ambientCG 材质：铁丝网、球网、绳、泡沫、胶皮 | 待领 | 58-03 | 素材 |
 | [58-12](58-12-crowd-meshes.md) | 观众 v2 低模（MPFB） | 待领 | — | 素材（Blender） |
@@ -141,4 +142,5 @@
 | 阶段 | 任务 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
 | [M2](../GOLF_DESIGN.md) | G4–G6 挥杆、镜头、HUD 和记分卡 | 已合并 | M1 | 高尔夫 |
+| [M3](../GOLF_DESIGN.md) | G7–G9 人物、最佳一杆、领奖台和电脑 | 已合并 | M2 | 高尔夫 |
 | [M4](../GOLF_DESIGN.md) | G10–G12 音效、菜单接入与发布收尾 | 已提 PR #149 | M3 | 高尔夫 |
