@@ -1,12 +1,51 @@
 extends RefCounted
-## RSTeams (#39 F5): modes, side assignment and ranking, on scene-free games with hand-built
-## players. TeamGame overrides only _team_mode(); everything else is the framework default.
+## RSTeams (#39 F5): modes, side assignment and ranking on scene-free games with hand-built
+## players (_game), and fillers / results on a minimal game in the tree (_live). TeamGame
+## overrides only _team_mode(), game_id() and _ready(); the rest is the framework default.
 
 class TeamGame extends RSPartyGame:
 	var mode := RSTeams.Mode.INDIVIDUAL
+	var id := "skate"   ## a catalog id, so RSTournament.record() accepts the round
 
 	func _team_mode() -> int:
 		return mode
+
+	func game_id() -> String:
+		return id
+
+	func _ready() -> void:
+		## Only the frame's views, panels and music: no world, hub signals, bots or lobby.
+		set_process(false)
+		font = RSUi.font()
+		num_font = RSUi.font_numeric()
+		_build_ui()
+		_music = RSMusic.attach(self)
+
+
+static func _live(mode: int, specs: Array) -> TeamGame:
+	## A TeamGame in the tree; specs: [[slot, fake, kind], ...] joined through _add_player().
+	## People are "replay" controllers by default, so they skip lessons and records.
+	var game := TeamGame.new()
+	game.mode = mode
+	(Engine.get_main_loop() as SceneTree).root.add_child(game)
+	for spec: Array in specs:
+		var c := RSController.new()
+		c.player = int(spec[0])
+		c.id = 100 + c.player
+		c.kind = str(spec[2]) if spec.size() > 2 else "replay"
+		c.display_name = "T%d" % c.player
+		c.connected = true
+		game._add_player(c, bool(spec[1]))
+	return game
+
+
+static func _drop(game: TeamGame) -> void:
+	game.get_parent().remove_child(game)
+	game.free()
+
+
+static func _ids(list: Array) -> Array:
+	return list.map(func(p: RSPartyGame.Player) -> int: return p.c.id)
 
 
 static func _game(mode: int, specs: Array) -> TeamGame:
@@ -65,6 +104,7 @@ static func run(check: Callable) -> void:
 	_individual_cases(check)
 	_versus_cases(check)
 	_teams_cases(check)
+	_fill_cases(check)
 
 
 static func _individual_cases(check: Callable) -> void:
@@ -147,3 +187,58 @@ static func _teams_cases(check: Callable) -> void:
 		"party points: winners share first-place points, losers second")
 	RSTournament.clear()
 	party.free()
+
+
+static func _fill_cases(check: Callable) -> void:
+	var game := _live(RSTeams.Mode.VERSUS, [[1, false]])
+	RSTeams.begin_round(game)
+	var bots := RSTeams.fillers(game)
+	check.call(bots.size() == 1 and _ids(bots) == [RSTeams.FILLER_ID] and _slots(bots) == [2], "versus, one person: one filler on P2")
+	var bot: RSPartyGame.Player = bots[0]
+	check.call(bot.fake and bot.c.kind == "bot" and bot.c.display_name == RSLang.t("电脑"), "the filler is a fake computer with the CPU name")
+	check.call(game.color_of(bot) == RSTeams.BOT_COLOR and _teams(game) == [0, 1], "filler is grey and takes blue")
+	RSTeams.end_round(game)
+	check.call(game.players.size() == 1 and RSTeams.fillers(game).is_empty() and _teams(game) == [-1], "end_round removes the filler")
+	_drop(game)
+	game = _live(RSTeams.Mode.VERSUS, [[1, false], [3, false]])
+	RSTeams.begin_round(game)
+	check.call(RSTeams.fillers(game).is_empty() and _teams(game) == [0, 1], "versus, two people: no filler")
+	_drop(game)
+	game = _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [4, false]])
+	RSTeams.begin_round(game)
+	bots = RSTeams.fillers(game)
+	check.call(_slots(bots) == [3] and _ids(bots) == [-10], "teams, three people: one filler on the free P3, id -10")
+	check.call(_teams(game) == [0, 1, 1, 0], "three people alternate (P1 red, P2 blue, P4 red), the filler is blue")
+	_drop(game)
+	game = _live(RSTeams.Mode.TEAMS, [[2, false]])
+	RSTeams.begin_round(game)
+	bots = RSTeams.fillers(game)
+	check.call(_slots(bots) == [1, 3, 4] and _ids(bots) == [-10, -11, -12], "teams, one person: fillers on P1 / P3 / P4, ids -10 / -11 / -12")
+	check.call(_teams(game) == [1, 0, 0, 1] and RSTeams.members(game, 0)[0].c.player == 2, "the person leads red")
+	RSTeams.end_round(game)
+	check.call(_slots(game.ordered()) == [2], "end_round removes all three fillers")
+	_drop(game)
+	game = _live(RSTeams.Mode.VERSUS, [[1, false], [2, true, "bot"]])
+	game.solo_mode = true
+	RSTeams.begin_round(game)
+	check.call(RSTeams.fillers(game).is_empty() and _teams(game) == [0, 1], "solo computer is the versus opponent: no filler")
+	_drop(game)
+	game = _live(RSTeams.Mode.TEAMS, [[1, true], [2, true], [3, true]])
+	RSTeams.begin_round(game)
+	check.call(_slots(RSTeams.fillers(game)) == [4], "three demo bots in teams: one filler")
+	_drop(game)
+	game = _live(RSTeams.Mode.INDIVIDUAL, [[1, false]])
+	RSTeams.begin_round(game)
+	check.call(game.players.size() == 1 and _teams(game) == [-1], "individual games get no fillers")
+	_drop(game)
+	# A filler on an entrant's slot takes no party points: the slot counts as absent.
+	check.call(RSTournament.begin(["skate", "ski", "basketball"], [1, 2, 3, 4]), "party with four entrants")
+	game = _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [4, false]])
+	RSTeams.begin_round(game)
+	for p: RSPartyGame.Player in game.players.values():
+		p.score = 10 if p.team == 1 else 1
+	game.finish_round()
+	var pts: Array = [1, 2, 3, 4].map(func(s: int) -> int: return RSTournament.entrants[s]["points"])
+	check.call(pts == [RSTournament.POINTS[1], RSTournament.POINTS[0], 0, RSTournament.POINTS[1]], "finish_round leaves fillers out of the party points")
+	RSTournament.clear()
+	_drop(game)
