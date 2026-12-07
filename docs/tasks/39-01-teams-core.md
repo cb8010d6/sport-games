@@ -22,6 +22,7 @@ Issue #39 F5 · 区域：框架（`game/core/`）
 - 新建 `game/core/teams.gd`（+ `.gd.uid`）—— 框架区
 - `game/core/party_game.gd` —— 框架区，只加接线，净增不超过 30 行
 - 新建 `game/tests/teams_cases.gd`（+ `.gd.uid`），`game/tests/test_shell.gd` 加 2 行注册
+- `game/i18n/en.json`：追加 `"红队"`、`"蓝队"`（`NAMES` 是中文字面量，`i18n_check.py` 要求每个中文字面量都有英文条目，所以随 `teams.gd` 一起加；原来写在 39-04）
 
 ## 接口契约
 
@@ -108,7 +109,7 @@ static func places(game: RSPartyGame, list: Array) -> PackedInt32Array
   - 用测试内的子类（`extends RSPartyGame`，重写 `_team_mode()`），不在树里运行，手动建 `Player`（写法参考 `test_shell.gd` 里的 `RSPartyGame.new()` 用例）
 - 命令：`python tools/import_game.py --godot <Godot>`，`python tools/test_game.py --godot <Godot> --party`（`RS_SHELL_TESTS: 0 failures`、派对流程 PASS）
 - `python tools/smoke_game.py <Godot> --project game` 通过（证明 6 个现有项目不受影响）
-- `python tools/check_conventions.py`、`python tools/i18n_check.py`（本卡不新增可见文案）
+- `python tools/check_conventions.py`、`python tools/i18n_check.py`（本卡不显示新文案，只为 `NAMES` 的两个 key 加英文）
 
 ## 不要做
 
