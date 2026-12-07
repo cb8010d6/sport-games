@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { cachePaths, installAsset, main, nodeVersionSupported, request, resolveFile, safePath, sha256, validateManifest, validateUrl } from '../sync_assets.mjs';
 import { sanitizeJpegProcessingHistory } from '../asset_metadata.mjs';
 import { policyRule, shadowedRules } from '../asset_policy.mjs';
+import { main as lockPolyHaven, planFiles } from '../lock_polyhaven.mjs';
 
 const remote = { url: 'https://dl.polyhaven.com/file/ph-assets/fixture.bin' };
 const fixture = () => fs.mkdtempSync(path.join(os.tmpdir(), 'regina-assets-'));
@@ -257,4 +258,142 @@ test('locked entries may carry a planned-use note, but only as text', () => {
   for (const id of ['painted_metal_shutter', 'painted_plaster_wall', 'red_brick', 'sparse_grass', 'white_plaster_02',
     'WetFloorSign_01', 'concrete_cat_statue', 'rollershutter_window_01', 'spray_paint_bottles'])
     assert.ok(noted.has(id) && lock.files.filter(x => x.asset === id).every(x => x.purpose), id);
+});
+
+const upstreamFile = (name, size) => ({ url: `https://dl.polyhaven.com/file/${name}`, size });
+
+test('Poly Haven lock plans use the expected names and selectors', () => {
+  const jpg = upstreamFile('texture.jpg', 15);
+  const textures = Object.fromEntries(['Diffuse', 'nor_gl', 'arm'].map(key => [key, { '2k': { jpg } }]));
+  const prefix = 'game/assets/polyhaven';
+  assert.deepEqual(planFiles('textures', '2k', 'fixture', textures),
+    [['Diffuse', 'diff'], ['nor_gl', 'nor_gl'], ['arm', 'arm']].map(([key, suffix]) =>
+      ({ path: `${prefix}/textures/fixture/fixture_${suffix}_2k.jpg`, selector: [key, '2k', 'jpg'],
+        ...jpg, locked: true })));
+
+  const hdr = upstreamFile('fixture.hdr', 36);
+  assert.deepEqual(planFiles('hdris', '4k', 'fixture', { hdri: { '4k': { hdr } } }),
+    [{ path: `${prefix}/hdris/fixture/fixture_4k.hdr`, selector: ['hdri', '4k', 'hdr'], ...hdr, locked: true }]);
+
+  const description = upstreamFile('Fixture_1k.gltf', 12);
+  const bin = upstreamFile('Fixture.bin', 24);
+  const include = { 'Fixture.bin': bin, 'textures/diff_1k.jpg': jpg };
+  const model = { gltf: { '1k': { gltf: { ...description, include } } } };
+  assert.deepEqual(planFiles('models', '1k', 'Fixture', model), [
+    { path: `${prefix}/models/Fixture/Fixture_1k.gltf`, selector: null, ...description, locked: false },
+    { path: `${prefix}/models/Fixture/Fixture.bin`, selector: ['gltf', '1k', 'gltf', 'include', 'Fixture.bin'], ...bin, locked: true },
+    { path: `${prefix}/models/Fixture/textures/diff_1k.jpg`, selector: ['gltf', '1k', 'gltf', 'include', 'textures/diff_1k.jpg'], ...jpg, locked: true },
+  ]);
+  assert.throws(() => planFiles('models', '1k', '../Fixture', model), /asset ID/);
+  include['textures/../escape.jpg'] = jpg;
+  assert.throws(() => planFiles('models', '1k', 'Fixture', model), /model include/);
+  assert.throws(() => planFiles('hdris', '4k', 'fixture', { hdri: { '4k': { hdr: { ...hdr, url: 'https://example.com/fixture.hdr' } } } }), /approved/);
+});
+
+function polyHavenFixture(t, { dryRun = false, truncate = false } = {}) {
+  const { root, manifest } = lockedFixture(Buffer.from('old asset'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const creditsFile = safePath(root, 'game/assets/polyhaven/CREDITS.md');
+  fs.mkdirSync(path.dirname(creditsFile), { recursive: true });
+  const originalCredits = '# Poly Haven assets\n';
+  fs.writeFileSync(creditsFile, originalCredits);
+  const model = Buffer.from('{"asset":{"version":"2.0"}}');
+  const bin = Buffer.from('buffer');
+  const { jpeg } = historyJpeg(), cleaned = sanitizeJpegProcessingHistory(jpeg);
+  const files = {
+    'fixture_2k.gltf': model, 'fixture.bin': bin, 'textures/edit_2k.jpg': jpeg, 'textures/plain_2k.jpg': cleaned,
+  };
+  const describe = (name, data) => upstreamFile(name, data.length);
+  const include = Object.fromEntries(Object.entries(files).slice(1).map(([name, data]) => [name, describe(name, data)]));
+  const selectors = { gltf: { '2k': { gltf: { ...describe('fixture_2k.gltf', model), include } } } };
+  const output = [], calls = [];
+  const options = { root, log: line => output.push(line), fetcher: async url => {
+    calls.push(url.pathname);
+    if (url.pathname === '/files/fixture_model') return Response.json(selectors);
+    if (url.pathname === '/info/fixture_model') return Response.json({ name: 'Fixture Model', authors: { Alice: 1, Bob: 1 } });
+    assert.equal(dryRun, false, 'dry run must never request a download');
+    const name = url.pathname.slice('/file/'.length);
+    assert.ok(Object.hasOwn(files, name));
+    return response(truncate && name === 'textures/plain_2k.jpg' ? cleaned.subarray(1) : files[name]);
+  } };
+  const args = ['add', '--kind', 'models', '--res', '2k', '--purpose', 'Fixture purpose', 'fixture_model'];
+  return { root, manifest, creditsFile, originalCredits, files, cleaned, calls, output, options, args };
+}
+
+test('Poly Haven add stages downloads, records both hashes and appends credits once', async t => {
+  const { root, manifest, creditsFile, originalCredits, files, cleaned, calls, output, options, args } = polyHavenFixture(t);
+  const lockPath = path.join(root, 'tools/assets.lock.json');
+  assert.equal(await lockPolyHaven(args, options), 0);
+  const actual = fs.readFileSync(lockPath, 'utf8');
+  const lock = validateManifest(JSON.parse(actual), root);
+  assert.deepEqual(lock.files[0], manifest.files[0]);
+  assert.equal(lock.files.length, 4);
+  assert.equal(actual, JSON.stringify(lock, null, 2) + '\n');
+  const location = relative => `game/assets/polyhaven/models/fixture_model/${relative}`;
+  assert.deepEqual(fs.readFileSync(safePath(root, location('fixture_2k.gltf'))), files['fixture_2k.gltf']);
+  const dependencies = Object.keys(files).slice(1);
+  for (const [index, entry] of lock.files.slice(1).entries()) {
+    const relative = dependencies[index];
+    const original = files[relative];
+    const transform = relative === 'textures/edit_2k.jpg';
+    const installed = transform ? cleaned : original;
+    assert.deepEqual(entry, {
+      path: location(relative), asset: 'fixture_model', sourcePage: 'https://polyhaven.com/a/fixture_model',
+      license: 'CC0-1.0', selector: ['gltf', '2k', 'gltf', 'include', relative],
+      bytes: installed.length, sha256: sha256(installed), downloadSha256: sha256(original), purpose: 'Fixture purpose',
+      ...(transform ? { transform: 'jpeg-processing-history-v1' } : {}),
+    });
+    assert.deepEqual(fs.readFileSync(safePath(root, entry.path)), installed);
+  }
+  const credits = originalCredits + '- model `fixture_model` (Fixture Model) by Alice, Bob: https://polyhaven.com/a/fixture_model\n';
+  assert.equal(fs.readFileSync(creditsFile, 'utf8'), credits);
+  assert.equal(output.at(-1), `RS_LOCK_ADDED: 3 files, ${files['fixture.bin'].length + cleaned.length * 2} bytes`);
+  const callCount = calls.length;
+  await assert.rejects(lockPolyHaven(args, options), /Duplicate asset destination/);
+  assert.deepEqual(calls.slice(callCount), ['/files/fixture_model']);
+  assert.equal(fs.readFileSync(lockPath, 'utf8'), actual);
+  assert.equal(fs.readFileSync(creditsFile, 'utf8'), credits);
+});
+
+test('Poly Haven dry runs and failed downloads leave the workspace untouched', async t => {
+  for (const dryRun of [true, false]) {
+    const { root, calls, files, output, options, args } = polyHavenFixture(t, { dryRun, truncate: !dryRun });
+    const snapshot = () => fs.readdirSync(root, { recursive: true }).map(name => {
+      const file = path.join(root, name);
+      return [name, fs.statSync(file).isFile() ? fs.readFileSync(file) : null];
+    });
+    const before = snapshot();
+    if (dryRun) {
+      assert.equal(await lockPolyHaven([...args, '--dry-run'], options), 0);
+      assert.deepEqual(calls, ['/files/fixture_model']);
+      assert.equal(output.at(-1), `Dry run: 4 files, ${Object.values(files).reduce((sum, bytes) => sum + bytes.length, 0)} bytes`);
+    } else {
+      await assert.rejects(lockPolyHaven(args, options), /Upstream file size changed/);
+      assert.ok(calls.includes('/file/textures/edit_2k.jpg'));
+      assert.equal(output.length, 0);
+    }
+    assert.deepEqual(snapshot(), before);
+  }
+});
+
+test('Poly Haven add rolls back when another process creates a destination', async t => {
+  const { root, creditsFile, originalCredits, options, args } = polyHavenFixture(t);
+  const lockPath = path.join(root, 'tools/assets.lock.json');
+  const before = fs.readFileSync(lockPath);
+  const modelDir = safePath(root, 'game/assets/polyhaven/models/fixture_model');
+  const conflict = path.join(modelDir, 'textures/plain_2k.jpg');
+  const fetcher = options.fetcher;
+  options.fetcher = async url => {
+    if (url.pathname === '/file/textures/plain_2k.jpg') {
+      fs.mkdirSync(path.dirname(conflict), { recursive: true });
+      fs.writeFileSync(conflict, 'user file');
+    }
+    return fetcher(url);
+  };
+  await assert.rejects(lockPolyHaven(args, options), { code: 'EEXIST' });
+  assert.deepEqual(fs.readdirSync(modelDir), ['textures']);
+  assert.deepEqual(fs.readdirSync(path.dirname(conflict)), ['plain_2k.jpg']);
+  assert.equal(fs.readFileSync(conflict, 'utf8'), 'user file');
+  assert.deepEqual(fs.readFileSync(lockPath), before);
+  assert.equal(fs.readFileSync(creditsFile, 'utf8'), originalCredits);
 });

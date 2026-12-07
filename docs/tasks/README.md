@@ -2,9 +2,11 @@
 
 大 issue 拆成小任务卡。一张卡 = 一个 PR，领取的人只读 [AGENTS.md](../../AGENTS.md) 和这张卡（加上卡里“先读”列出的几个文件），不需要先读懂整个项目。
 
+**当前优先顺序见 [#139](https://github.com/cb8010d6/sport-games/issues/139)**：先完成高尔夫，再做乒乓球需要的 #58 素材卡，然后做乒乓球。#139 没列出的卡这一轮不领。
+
 ## 怎么领一张卡
 
-1. 在下面的索引里找状态为 `待领` 且“依赖”都已 `已合并` 的卡。状态为 `待确认` 的卡要先等维护者在 issue 里拍板，不要开工。
+1. 在下面的索引里找状态为 `待领` 且“依赖”都已 `已合并` 的卡。状态为 `待确认` 的卡要先等维护者在 issue 里拍板，不要开工；`维护者实现` 的卡由维护者做，不要领。
 2. 从最新的 `dev` 建分支（`git fetch origin && git switch -c <你的前缀>/<卡号> origin/dev`），PR 目标 `dev`。
 3. 只读 `AGENTS.md` 和这张卡；卡里“先读”的文件按给出的行号看。行号以写卡时的 `dev` 为准，文件变了就按函数名找。
 4. 只改卡里“改动文件”列出的路径。需要改别的文件时，停下来在 PR 说明里提出。**框架区**（`game/core/`、`game/autoload/`、`game/scenes/menu/`、`game/project.godot`、`docs/ARCHITECTURE.md`）由维护者 / Claude 做，其他人要有维护者的明确许可。
@@ -38,16 +40,23 @@
 - 文案：中文原文是 key，用 `tr()` / `RSLang.t()`；`game/i18n/en.json` 只追加，跑 `python tools/i18n_check.py`。
 - 共享且容易冲突的文件（`game/core/party_game.gd`、`game/core/party_ui.gd`、`game/core/tutorial.gd`、`game/tests/test_shell.gd`、`game/i18n/en.json`）只做小而集中的修改，不重排格式。`party_game.gd` 已超过 1000 行（SIZE 警告），新逻辑放进新文件，这个文件只加接线。
 
+## #60 乒乓球
+
+| 阶段 | 任务 | 状态 | 依赖 | 区域 |
+|---|---|---|---|---|
+| [T0](../TABLE_TENNIS_DESIGN.md) | 与 #139 对齐已批准设计、阶段依赖和验收 | 已合并 | #139 | 设计文档 |
+| [T1+T2](../TABLE_TENNIS_DESIGN.md) | 两人单打、规则与固定步长球路 | 已提 PR #153 | T0 | 乒乓球 |
+
 ## #39 框架：新项目共用玩法模块（F5–F10）
 
 概览、已合并内容和依赖图见 [39-00 概览](39-00-overview.md)。全部卡都改 `game/core/`，属于框架区。
 
 | 卡 | 内容 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
-| [39-01](39-01-teams-core.md) | 队伍纯逻辑 `RSTeams`、`Player.team`、按队排名 | 待领 | — | 框架 |
-| [39-02](39-02-teams-fill.md) | 电脑补位（人数不够时补满两队） | 待领 | 39-01 | 框架 |
-| [39-03](39-03-teams-views.md) | 参赛者与视口分离、按队分屏、端线朝向 | 待领 | 39-01 | 框架 |
-| [39-04](39-04-teams-results.md) | 成绩页、OLED、派对积分、领奖台按队显示 | 待领 | 39-01 | 框架 |
+| [39-01](39-01-teams-core.md) | 队伍纯逻辑 `RSTeams`、`Player.team`、按队排名 | 已合并 | — | 框架 |
+| [39-02](39-02-teams-fill.md) | 电脑补位（人数不够时补满两队） | 已合并 | 39-01 | 框架 |
+| [39-03](39-03-teams-views.md) | 参赛者与视口分离、按队分屏、端线朝向 | 已合并 | 39-01 | 框架 |
+| [39-04](39-04-teams-results.md) | 成绩页、OLED、派对积分、领奖台按队显示 | 已合并 | 39-01 | 框架 |
 | [39-05](39-05-ball-flight.md) | `RSBallFlight` 飞行、受力与碰撞 | 已合并 | — | 框架 |
 | [39-06](39-06-ball-hit-predict.md) | 击球响应、落点预测、瞄准 | 已合并 | 39-05 | 框架 |
 | [39-07](39-07-swing-peak.md) | `RSSwingDetector` 峰值候选、`reset()`、新鲜度 | 已合并 | — | 框架 |
@@ -70,10 +79,10 @@
 | 卡 | 内容 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
 | [57-01](57-01-msdf-experiment.md) | HUD 字体 MSDF 导入实验（测量后决定改不改） | 已合并 | PR #93 | 素材 + 框架 |
-| [57-02](57-02-slot-guard.md) | 比赛中玩家编号被改时钉回原号（守卫档） | 待领 | — | 框架 |
-| [57-03](57-03-replay-buffer.md) | `RSReplay` 录制限频，去掉每帧 `pop_front` | 待领 | — | 框架 + 项目 |
-| [57-04](57-04-basketball-alloc.md) | 篮球每帧数组分配（`near`、篮网） | 待领 | — | 项目（篮球） |
-| [57-05](57-05-local-shadow-tier.md) | 低画质关闭点光 / 聚光阴影 | 待领 | PR #93 | 框架 |
+| [57-02](57-02-slot-guard.md) | 比赛中玩家编号被改时钉回原号（守卫档） | 已合并 | — | 框架 |
+| [57-03](57-03-replay-buffer.md) | `RSReplay` 录制限频，去掉每帧 `pop_front` | 已合并 | — | 框架 + 项目 |
+| [57-04](57-04-basketball-alloc.md) | 篮球每帧数组分配（`near`、篮网） | 已合并 | — | 项目（篮球） |
+| [57-05](57-05-local-shadow-tier.md) | 低画质关闭点光 / 聚光阴影 | 已合并 | PR #93 | 框架 |
 | [57-06](57-06-rig-quality-refresh.md) | 改画质后已建人物材质跟着更新 | 已合并 | PR #93 | 框架 |
 
 ## #53 性能剩余项（PR #87 之后）
@@ -95,9 +104,9 @@
 
 | 卡 | 内容 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
-| [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 待领 | — | 素材文档 + 工具 |
-| [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 待领 | — | 工具 |
-| [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 待领 | — | 工具 |
+| [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 已合并 | — | 素材文档 + 工具 |
+| [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 已合并 | — | 工具 |
+| [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 已合并 | — | 工具 |
 | [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 待领 | — | 工具（Blender） |
 | [58-05](58-05-rs-outfit.md) | `RSOutfit`：阵容路径、服装材质槽 | 待领 | 58-04 的目录约定 | 框架 |
 | [58-06](58-06-character-migration.md) | 滑板 / 滑雪 / 篮球改用共享阵容，删旧角色 | 待领 | 58-04、58-05、53-05 | 素材 + 项目 |
@@ -131,4 +140,5 @@
 
 | 阶段 | 任务 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
+| [M2](../GOLF_DESIGN.md) | G4–G6 挥杆、镜头、HUD 和记分卡 | 已合并 | M1 | 高尔夫 |
 | [M3](../GOLF_DESIGN.md) | G7–G9 人物、最佳一杆、领奖台和电脑 | 已提 PR #147 | M2 | 高尔夫 |
