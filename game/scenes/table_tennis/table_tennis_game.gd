@@ -19,7 +19,7 @@ func _oled_name() -> String:
 
 
 func _how_to_play() -> String:
-	return tr("两人单打。按住 B 抛球，松开 B 发球。回球时按 B。")
+	return tr("两人单打。按住 B 抛球，挥拍发球或稍后松开 B 辅助发球。回球只需挥拍。")
 
 
 func _maps() -> Array:
@@ -27,6 +27,8 @@ func _maps() -> Array:
 
 
 func _setup_world() -> void:
+	ControllerHub.samples_received.connect(_on_samples_received)
+	ControllerHub.controller_disconnected.connect(_on_controller_disconnected)
 	if demo > 0:
 		demo = SINGLES
 	_set_camera(lobby_cam, 0)
@@ -60,6 +62,7 @@ func _round_started(list: Array) -> void:
 	for side in _sides.size():
 		var p := _sides[side]
 		match_state.set_player(side, p.fake, p.c.connected)
+		match_state.cancel_input(side, p.c)
 		_set_camera(p.cam, side)
 	_update_status()
 
@@ -71,6 +74,7 @@ func _play_process(delta: float) -> void:
 	for side in _sides.size():
 		var p := _sides[side]
 		match_state.set_player(side, p.fake, p.c.connected)
+	match_state.expire_motion(Time.get_ticks_msec())
 	match_state.advance(delta)
 	_court.sync(match_state)
 	if serial != match_state.rules.point_serial or phase_before != match_state.rules.phase or ready_before != _ready_side():
@@ -84,7 +88,7 @@ func _play_process(delta: float) -> void:
 func _player_button(p: Player, button: int, pressed: bool) -> void:
 	if phase == Phase.PLAY and not get_tree().paused and button == RSController.BTN_B:
 		var side := _sides.find(p)
-		if side >= 0:
+		if side >= 0 and not p.fake:
 			match_state.command(side, pressed)
 
 
@@ -92,7 +96,28 @@ func _player_cancel_hold(p: Player, button: int) -> void:
 	if button == RSController.BTN_B:
 		var side := _sides.find(p)
 		if side >= 0:
-			match_state.cancel_input(side)
+			match_state.cancel_input(side, p.c)
+
+
+func _on_samples_received(controller: RSController, count: int) -> void:
+	if phase != Phase.PLAY or get_tree().paused or not controller.connected:
+		return
+	var side := _controller_side(controller)
+	if side >= 0 and not _sides[side].fake:
+		match_state.feed_motion(side, controller, count, Time.get_ticks_msec())
+
+
+func _on_controller_disconnected(controller: RSController) -> void:
+	var side := _controller_side(controller)
+	if side >= 0:
+		match_state.cancel_input(side, controller)
+
+
+func _controller_side(controller: RSController) -> int:
+	for side in _sides.size():
+		if _sides[side].c == controller:
+			return side
+	return -1
 
 
 func _player_recentered(p: Player) -> void:
@@ -100,9 +125,9 @@ func _player_recentered(p: Player) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PAUSED:
+	if what == NOTIFICATION_PAUSED or what == NOTIFICATION_UNPAUSED:
 		for side in _sides.size():
-			match_state.cancel_input(side)
+			match_state.cancel_input(side, _sides[side].c)
 
 
 func can_record(_p: Player) -> bool:
@@ -130,9 +155,27 @@ func _draw_hud(hud: PlayerHud, p: Player, k: float) -> void:
 	if phase != Phase.PLAY:
 		return
 	var side := _sides.find(p)
-	if side >= 0 and side == _ready_side():
+	if side < 0:
+		return
+	var prompt := _timing_text(match_state.feedback(side))
+	if prompt.is_empty() and side == _ready_side():
 		var serve := match_state.rules.phase == RSTableTennisRules.Phase.SERVE_READY
-		draw_pill(hud, tr("B 发球") if serve else tr("B 回球"), Vector2(hud.size.x * 0.5, hud.size.y * 0.82), 21.0 * k, RSUi.ACCENT)
+		prompt = tr("挥拍回球")
+		if serve:
+			prompt = tr("挥拍发球或稍后松开 B") if match_state.tossed() else tr("B 抛球")
+	if not prompt.is_empty():
+		draw_pill(hud, prompt, Vector2(hud.size.x * 0.5, hud.size.y * 0.82), 21.0 * k, RSUi.ACCENT)
+
+
+func _timing_text(timing: RSTableTennisMatch.Timing) -> String:
+	match timing:
+		RSTableTennisMatch.Timing.EARLY:
+			return tr("挥拍偏早")
+		RSTableTennisMatch.Timing.GOOD:
+			return tr("挥拍正好")
+		RSTableTennisMatch.Timing.LATE:
+			return tr("挥拍偏晚")
+	return ""
 
 
 func _draw_overlay(o: Overlay, k: float) -> void:
@@ -153,8 +196,9 @@ func _update_status() -> void:
 	for side in _sides.size():
 		var action := ""
 		if side == ready:
-			action = "SERVE" if rules.phase == RSTableTennisRules.Phase.SERVE_READY else "HIT"
-		send_ui(_sides[side], {"title": "TTENNIS", "main": score, "sub": action, "legends": ["", action, "", null]})
+			action = "TOSS" if rules.phase == RSTableTennisRules.Phase.SERVE_READY else "SWING"
+		var toss := "TOSS" if action == "TOSS" else ""
+		send_ui(_sides[side], {"title": "TTENNIS", "main": score, "sub": action, "legends": ["", toss, "", null]})
 
 
 static func _set_camera(camera: Camera3D, side: int) -> void:
