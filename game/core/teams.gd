@@ -12,6 +12,10 @@ extends RefCounted
 ## A game may size the sides by player count with _team_size(count) (table tennis: 1v1 for two
 ## players, 2v2 for three or four); a side never holds more than MAX_SIDE.
 ##
+## When the countdown starts, fill() completes the sides with computer fillers (Player.filler,
+## also fake) on free player numbers; end_round() removes them, so the lobby, readiness and
+## tournament entry never see them.
+##
 ## Ranking with sides: a side scores game._team_score(members) (default: the sum of Player.score).
 ## Sides are ranked by that score, best first (ties: lower team number first); inside a side by
 ## personal score, then player number. Every member takes the side's place (1 + the number of
@@ -25,6 +29,10 @@ const MAX_SIDE := 2
 const NAMES := ["红队", "蓝队"]                          ## translation keys
 const COLORS := [Color("ef4444"), Color("3b82f6")]
 const ACCESSIBLE_COLORS := [Color("d55e00"), Color("0072b2")]   ## Okabe-Ito, for RSSettings.color_safe
+## Filler controller ids are FILLER_ID - k (k = 0, 1, ...). Real controllers are 0..255, the
+## solo computer -1 and --demo bots 200+, so they never collide.
+const FILLER_ID := -10
+const BOT_COLOR := RSUi.TEXT_MUTED   ## fillers are neutral grey, never a player colour
 
 
 static func mode_from_id(id: String) -> int:
@@ -79,16 +87,53 @@ static func assign(list: Array, size: int) -> void:
 
 
 static func begin_round(game: RSPartyGame) -> void:
-	## Countdown: assign the sides (or clear them when the game has none).
+	## Countdown: complete the sides with fillers, then assign them (or clear them when the
+	## game has none). The side size comes from the count before the fillers join.
 	if not teamed(game):
 		_unassign(game)
 		return
-	game._assign_teams(lineup(game), side_size(game, game.players.size()))
+	var size := side_size(game, game.players.size())
+	fill(game)
+	game._assign_teams(lineup(game), size)
 
 
 static func end_round(game: RSPartyGame) -> void:
-	## Lobby: forget the sides.
+	## Lobby: drop the fillers and forget the sides.
+	clear(game)
 	_unassign(game)
+
+
+static func fill(game: RSPartyGame) -> void:
+	## Add computer fillers on the free player numbers (lowest first) until both sides are
+	## full: 2 * side_size(game, current count) participants. Demo bots and the solo computer
+	## count as participants. Fillers are fake (the game drives them like demo bots), never
+	## record, never get solo stars or party points, and leave again in end_round().
+	var need := 2 * side_size(game, game.players.size())
+	var k := 0
+	for slot in range(1, 5):
+		if game.players.size() >= need:
+			return
+		if game.players.values().any(func(p: RSPartyGame.Player) -> bool: return p.c.player == slot):
+			continue
+		var c := RSController.new()
+		c.id = FILLER_ID - k
+		c.player = slot
+		c.kind = "bot"
+		c.display_name = RSLang.t("电脑")
+		c.connected = true
+		game._add_player(c, true, true)
+		k += 1
+
+
+static func clear(game: RSPartyGame) -> void:
+	## Remove every filler from the game.
+	for p: RSPartyGame.Player in fillers(game):
+		game._remove_player(p.c.id)
+
+
+static func fillers(game: RSPartyGame) -> Array:
+	## The current fillers, by player number.
+	return game.ordered().filter(func(p: RSPartyGame.Player) -> bool: return p.filler)
 
 
 static func lineup(game: RSPartyGame) -> Array:

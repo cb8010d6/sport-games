@@ -475,7 +475,7 @@ func ordered() -> Array:
 
 
 func color_of(p: Player) -> Color:
-	return RSProfiles.player_color(p.c.player)
+	return RSTeams.BOT_COLOR if p.filler else RSProfiles.player_color(p.c.player)
 
 
 func avatar_of(p: Player) -> int:
@@ -679,7 +679,8 @@ func finish_round() -> void:
 			lines.append("[color=#%s]" % RSUi.HIGHLIGHT.to_html(false) + tr("新纪录！") + "[/color]")
 		if solo_mode and can_record(p) and map_index == 0:
 			lines.append(tr("挑战星数：%d / 3（地图 1 个人最佳）") % RSSolo.stars(game_id(), p.c.player))
-		results.append({"slot": p.c.player, "rank": rank, "score": p.score})
+		if not p.filler:   # fillers take no party points
+			results.append({"slot": p.c.player, "rank": rank, "score": p.score})
 		send_ui(p, {"clear": true, "title": "RESULT", "main": "#%d" % rank, "sub": "%d PTS" % p.score,
 			"legends": ["NEXT" if RSTournament.active() else "AGAIN", "", "MENU", null]})
 		haptic(p, "win" if rank == 1 else "hit")
