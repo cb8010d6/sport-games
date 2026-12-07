@@ -19,6 +19,9 @@ var _grip := Vector3.ZERO
 var _shaft := Vector3.DOWN
 var _body_pose := Vector3.ZERO ## bend (rad), turn (rad), signed stance side
 var _hips := Vector3.ZERO
+var _last_move := -1
+var _last_progress := -1.0
+var _last_left := false
 
 
 func _ready() -> void:
@@ -41,6 +44,11 @@ func _ready() -> void:
 func pose(move: Move, progress: float, left_handed: bool) -> void:
 	var side := -1.0 if left_handed else 1.0
 	var t := clampf(progress, 0.0, 1.0)
+	if move == _last_move and t == _last_progress and left_handed == _last_left:
+		return
+	_last_move = move
+	_last_progress = t
+	_last_left = left_handed
 	var shoulder := rest_point("upperarm_l").y
 	var grip := Vector3(0.09, shoulder - 0.45, -0.40)
 	var shaft := Vector3(0.05, -1.0, -0.30)
@@ -88,6 +96,7 @@ func capture() -> Array[Vector3]:
 
 
 func show_pose(frame: Array) -> void:
+	_last_move = -1
 	_grip = frame[0]
 	_shaft = frame[1]
 	_body_pose = frame[2]
