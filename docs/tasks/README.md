@@ -95,7 +95,7 @@
 
 | 卡 | 内容 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
-| [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 待领 | — | 素材文档 + 工具 |
+| [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 已提 PR #143 | — | 素材文档 + 工具 |
 | [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 待领 | — | 工具 |
 | [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 待领 | — | 工具 |
 | [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 待领 | — | 工具（Blender） |
