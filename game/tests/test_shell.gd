@@ -1,6 +1,7 @@
 extends Node
 const TutorialCases := preload("res://tests/tutorial_cases.gd")
 const CatalogCases := preload("res://tests/catalog_cases.gd")
+const OutfitCases := preload("res://tests/outfit_cases.gd")
 const SlotGuardCases := preload("res://tests/slot_guard_cases.gd")
 const WaterCases := preload("res://tests/water_cases.gd")
 const SwingCases := preload("res://tests/swing_cases.gd")
@@ -199,6 +200,7 @@ func _run() -> void:
 	_check(vanish_cancels[0] == 1 and kept.buttons == 0, "vanishing from the roster cancels held buttons (#45/#55)")
 	_check(load("res://scenes/menu/main_menu.gd") != null, "main menu compiles")
 	CatalogCases.run(_check)
+	OutfitCases.run(_check)
 	WaterCases.run(_check)
 	TutorialCases.run(_check)
 	SlotGuardCases.run(_check)
