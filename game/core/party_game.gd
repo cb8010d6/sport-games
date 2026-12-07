@@ -39,6 +39,8 @@ class Player:
 	var filler := false          ## a computer RSTeams added to complete the sides (always fake too)
 
 	func popup(text: String, color: Color = Color.WHITE) -> void:
+		if hud == null:
+			return   # a participant without a view (a filler)
 		hud.popups.append([text, color, float(hud.game.get("_clock"))])
 
 
@@ -640,7 +642,8 @@ func _start_countdown() -> void:
 		p.score = 0
 		p.oled_key = ""
 		p.oled_sent = ""
-		p.hud.popups.clear()
+		if p.hud != null:
+			p.hud.popups.clear()
 	_apply_pending_map()
 	RSTeams.begin_round(self)   # sides are set before the views are laid out
 	ui.lobby_panel.visible = false
@@ -991,7 +994,7 @@ func draw_clock(o: Control, seconds: float, k: float, warn_below: float = 10.0, 
 	## A white broadcast plate with dark digits; red with white digits in the last seconds.
 	var t := ceili(seconds)
 	var label := "%d:%02d" % [t / 60, t % 60]
-	var n := players.size()
+	var n := views.viewers().size()
 	var sz := o.size
 	var fs := 40.0 * k
 	var mid := Vector2(sz.x * 0.5, 40 * k)

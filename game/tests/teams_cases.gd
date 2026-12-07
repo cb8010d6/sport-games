@@ -105,6 +105,7 @@ static func run(check: Callable) -> void:
 	_versus_cases(check)
 	_teams_cases(check)
 	_fill_cases(check)
+	_view_cases(check)
 
 
 static func _individual_cases(check: Callable) -> void:
@@ -241,4 +242,50 @@ static func _fill_cases(check: Callable) -> void:
 	var pts: Array = [1, 2, 3, 4].map(func(s: int) -> int: return RSTournament.entrants[s]["points"])
 	check.call(pts == [RSTournament.POINTS[1], RSTournament.POINTS[0], 0, RSTournament.POINTS[1]], "finish_round leaves fillers out of the party points")
 	RSTournament.clear()
+	_drop(game)
+
+
+static func _cells(game: TeamGame) -> Array:
+	## [slot, column, row] of each cell in viewers() order, from its laid-out position.
+	game.views.layout()
+	var half := game.views.get_viewport().get_visible_rect().size * 0.5
+	return game.views.viewers().map(func(p: RSPartyGame.Player) -> Array:
+		return [p.c.player, int(p.cell.position.x >= half.x), int(p.cell.position.y >= half.y)])
+
+
+static func _view_cases(check: Callable) -> void:
+	check.call(RSTeams.side(0) == 1.0 and RSTeams.side(1) == -1.0 and RSTeams.side(-1) == 1.0, "red plays from +Z, blue from -Z")
+	var game := _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [3, false]])
+	RSTeams.begin_round(game)
+	var bot: RSPartyGame.Player = RSTeams.fillers(game)[0]
+	check.call(not RSTeams.wants_view(game, bot) and bot.cell == null and bot.cam == null and bot.hud == null, "a filler has no cell, camera or HUD")
+	bot.popup("x")
+	check.call(game.views.viewers().size() == 3 and game.ranked_players().has(bot), "the filler still ranks, without a view")
+	check.call(_cells(game) == [[1, 0, 0], [3, 0, 1], [2, 1, 0]], "three views by side: red P1 / P3 left, blue P2 top right, one cell blank")
+	RSTeams.end_round(game)
+	check.call(_slots(game.views.viewers()) == [1, 2, 3] and _cells(game) == [[1, 0, 0], [2, 1, 0], [3, 0, 1]],
+		"back in the lobby: player order again")
+	_drop(game)
+	game = _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [3, false], [4, false]])
+	RSTeams.begin_round(game)
+	check.call(_cells(game) == [[1, 0, 0], [3, 0, 1], [2, 1, 0], [4, 1, 1]], "2v2: red down the left column, blue down the right")
+	_drop(game)
+	game = _live(RSTeams.Mode.VERSUS, [[1, false], [2, false]])
+	RSTeams.begin_round(game)
+	check.call(_cells(game) == [[1, 0, 0], [2, 1, 0]], "1v1: red left, blue right")
+	_drop(game)
+	game = _live(RSTeams.Mode.VERSUS, [[1, false], [2, true, "bot"]])
+	game.solo_mode = true
+	RSTeams.begin_round(game)
+	game.views.layout()
+	check.call(_slots(game.views.viewers()) == [1] and game.players.size() == 2, "versus against the solo computer: only the person has a view")
+	check.call(game.views.viewers()[0].cell.size.x > game.views.get_viewport().get_visible_rect().size.x * 0.9, "the person fills the screen")
+	_drop(game)
+	# Individual games: every participant keeps a cell, in player order (solo computer and demo bots too).
+	game = _live(RSTeams.Mode.INDIVIDUAL, [[1, false], [2, true, "bot"]])
+	check.call(_cells(game) == [[1, 0, 0], [2, 1, 0]], "individual solo: the computer keeps its half")
+	_drop(game)
+	game = _live(RSTeams.Mode.INDIVIDUAL, [[3, true], [1, true], [4, true], [2, true]])
+	RSTeams.begin_round(game)
+	check.call(_cells(game) == [[1, 0, 0], [2, 1, 0], [3, 0, 1], [4, 1, 1]], "individual demo: quarters in player order")
 	_drop(game)
