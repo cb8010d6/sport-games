@@ -1,0 +1,149 @@
+extends RefCounted
+## RSTeams (#39 F5): modes, side assignment and ranking, on scene-free games with hand-built
+## players. TeamGame overrides only _team_mode(); everything else is the framework default.
+
+class TeamGame extends RSPartyGame:
+	var mode := RSTeams.Mode.INDIVIDUAL
+
+	func _team_mode() -> int:
+		return mode
+
+
+static func _game(mode: int, specs: Array) -> TeamGame:
+	## specs: [[slot, score, fake], ...]
+	var game := TeamGame.new()
+	game.mode = mode
+	for spec: Array in specs:
+		var p := RSPartyGame.Player.new()
+		p.c = RSController.new()
+		p.c.id = 100 + int(spec[0])
+		p.c.player = int(spec[0])
+		p.slot = p.c.player
+		p.score = int(spec[1])
+		p.fake = bool(spec[2]) if spec.size() > 2 else false
+		game.players[p.c.id] = p
+	return game
+
+
+static func _slots(list: Array) -> Array:
+	return list.map(func(p: RSPartyGame.Player) -> int: return p.c.player)
+
+
+static func _teams(game: RSPartyGame) -> Array:
+	## Player.team in slot order.
+	return game.ordered().map(func(p: RSPartyGame.Player) -> int: return p.team)
+
+
+static func _legacy_ranked(game: RSPartyGame) -> Array:
+	## ranked_players() and its places as finish_round() computed them before #39.
+	var list := game.ordered()
+	list.sort_custom(func(a: RSPartyGame.Player, b: RSPartyGame.Player) -> bool:
+		return a.score > b.score if a.score != b.score else a.c.player < b.c.player)
+	var places := PackedInt32Array()
+	var rank := 1
+	for i in list.size():
+		if i > 0 and (list[i] as RSPartyGame.Player).score != (list[i - 1] as RSPartyGame.Player).score:
+			rank = i + 1
+		places.append(rank)
+	return [list, places]
+
+
+static func run(check: Callable) -> void:
+	check.call(RSTeams.MODE_IDS == RSGameModule.MODES, "team mode ids match the manifest modes")
+	check.call(RSTeams.mode_from_id("individual") == RSTeams.Mode.INDIVIDUAL
+		and RSTeams.mode_from_id("versus") == RSTeams.Mode.VERSUS
+		and RSTeams.mode_from_id("teams") == RSTeams.Mode.TEAMS, "mode ids map to modes")
+	check.call(RSTeams.mode_from_id("ffa") == RSTeams.Mode.INDIVIDUAL and RSTeams.mode_from_id("") == RSTeams.Mode.INDIVIDUAL,
+		"unknown mode ids are individual")
+	check.call(RSTeams.mode_of("skate") == RSTeams.Mode.INDIVIDUAL and RSTeams.mode_of("missing") == RSTeams.Mode.INDIVIDUAL,
+		"existing and unknown games are individual")
+	check.call(RSTeams.default_size(RSTeams.Mode.INDIVIDUAL, 4) == 0 and RSTeams.default_size(RSTeams.Mode.VERSUS, 2) == 1
+		and RSTeams.default_size(RSTeams.Mode.TEAMS, 4) == 2, "default side sizes")
+	var plain := RSPartyGame.new()
+	check.call(not RSTeams.teamed(plain) and plain._team_mode() == RSTeams.Mode.INDIVIDUAL, "framework default reads the manifest")
+	plain.free()
+	_individual_cases(check)
+	_versus_cases(check)
+	_teams_cases(check)
+
+
+static func _individual_cases(check: Callable) -> void:
+	for scores: Array in [[30, 30, 10], [5, 40, 40, 2], [0], [7, 7, 7, 7], [1, 9, 3, 9]]:
+		var specs: Array = []
+		for i in scores.size():
+			specs.append([i + 1, scores[i], i == 3])
+		var game := _game(RSTeams.Mode.INDIVIDUAL, specs)
+		var legacy := _legacy_ranked(game)
+		var list := game.ranked_players()
+		check.call(list == legacy[0], "individual ranking unchanged: %s" % [scores])
+		check.call(RSTeams.places(game, list) == legacy[1], "individual places unchanged: %s" % [scores])
+		RSTeams.begin_round(game)
+		check.call(_teams(game).all(func(t: int) -> bool: return t == -1), "individual games get no sides: %s" % [scores])
+		game.free()
+	var tie := _game(RSTeams.Mode.INDIVIDUAL, [[1, 30], [2, 30], [3, 10]])
+	check.call(RSTeams.places(tie, tie.ranked_players()) == PackedInt32Array([1, 1, 3]), "individual 30/30/10 -> 1, 1, 3")
+	check.call(RSTeams.side_size(tie, 3) == 0, "individual side size is 0")
+	tie.free()
+
+
+static func _versus_cases(check: Callable) -> void:
+	var game := _game(RSTeams.Mode.VERSUS, [[1, 3], [2, 5]])
+	check.call(RSTeams.side_size(game, 2) == 1, "versus sides of one")
+	RSTeams.begin_round(game)
+	check.call(_teams(game) == [0, 1], "versus: P1 red, P2 blue")
+	var list := game.ranked_players()
+	check.call(_slots(list) == [2, 1] and RSTeams.places(game, list) == PackedInt32Array([1, 2]), "versus winner 1, loser 2")
+	game.players[101].score = 5
+	list = game.ranked_players()
+	check.call(_slots(list) == [1, 2] and RSTeams.places(game, list) == PackedInt32Array([1, 1]), "versus tie 1, 1 (red listed first)")
+	# A solo computer (fake) still lines up after the person, whatever its slot.
+	var solo := _game(RSTeams.Mode.VERSUS, [[1, 0, true], [2, 0]])
+	RSTeams.begin_round(solo)
+	check.call(_slots(RSTeams.lineup(solo)) == [2, 1] and _teams(solo) == [1, 0], "versus: the person takes red, the computer blue")
+	solo.free()
+	RSTeams.end_round(game)
+	check.call(_teams(game) == [-1, -1], "end_round clears the sides")
+	game.free()
+
+
+static func _teams_cases(check: Callable) -> void:
+	var game := _game(RSTeams.Mode.TEAMS, [[1, 10], [2, 4], [3, 20], [4, 6]])
+	check.call(RSTeams.side_size(game, 4) == 2, "teams sides of two")
+	RSTeams.begin_round(game)
+	check.call(_teams(game) == [0, 1, 0, 1], "teams: P1 / P3 red, P2 / P4 blue")
+	check.call(_slots(RSTeams.members(game, 0)) == [1, 3] and _slots(RSTeams.members(game, 1)) == [2, 4], "team members by slot")
+	check.call(RSTeams.team_score(game, 0) == 30 and RSTeams.team_score(game, 1) == 10, "team score sums the members")
+	var list := game.ranked_players()
+	check.call(_slots(list) == [3, 1, 4, 2], "teams ranked by side, then personal score")
+	check.call(RSTeams.places(game, list) == PackedInt32Array([1, 1, 2, 2]), "teams places 1, 1, 2, 2")
+	game.players[102].score = 24   # blue 30, red 30
+	list = game.ranked_players()
+	check.call(_slots(list) == [3, 1, 2, 4] and RSTeams.places(game, list) == PackedInt32Array([1, 1, 1, 1]),
+		"tied teams all first, red listed first")
+	game.players[102].score = 40   # blue ahead
+	list = game.ranked_players()
+	check.call(_slots(list) == [2, 4, 3, 1] and RSTeams.places(game, list) == PackedInt32Array([1, 1, 2, 2]), "blue ahead takes first")
+	RSTeams.end_round(game)
+	check.call(_teams(game) == [-1, -1, -1, -1], "end_round clears every side")
+	game.free()
+	# Three people and a computer on slot 2: the people alternate first, the computer comes last.
+	var mixed := _game(RSTeams.Mode.TEAMS, [[1, 0], [2, 0, true], [3, 0], [4, 0]])
+	RSTeams.begin_round(mixed)
+	check.call(_slots(RSTeams.lineup(mixed)) == [1, 3, 4, 2], "lineup: people by slot, then computers")
+	check.call(_teams(mixed) == [0, 1, 1, 0], "people alternate (P1 red, P3 blue, P4 red), the computer blue")
+	mixed.free()
+	# The party result rows rank every member at its side's place.
+	var party := _game(RSTeams.Mode.TEAMS, [[1, 1], [2, 2], [3, 3], [4, 4]])
+	RSTeams.begin_round(party)
+	list = party.ranked_players()
+	var places := RSTeams.places(party, list)
+	check.call(RSTournament.begin(["skate", "ski", "basketball"], [1, 2, 3, 4]), "party with four entrants")
+	var rows: Array = []
+	for i in list.size():
+		rows.append({"slot": (list[i] as RSPartyGame.Player).c.player, "rank": places[i]})
+	RSTournament.record("skate", rows)
+	var pts: Array = [1, 2, 3, 4].map(func(s: int) -> int: return RSTournament.entrants[s]["points"])
+	check.call(pts == [RSTournament.POINTS[1], RSTournament.POINTS[0], RSTournament.POINTS[1], RSTournament.POINTS[0]],
+		"party points: winners share first-place points, losers second")
+	RSTournament.clear()
+	party.free()
