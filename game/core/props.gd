@@ -46,8 +46,17 @@ const PREFABS := {
 	"nature_boulder": ["boulder_01/boulder_01_lod", []],
 	# beach: promenade and shore
 	"beach_lifebuoy": ["lifebuoy/lifebuoy_2k", []],
+	# arena: outdoor venue and courtside props
+	"arena_security_light": ["security_light/security_light_2k", []],
+	"arena_chainlink_fence": ["modular_chainlink_fence/modular_chainlink_fence_2k", ["modular_chainlink_fence_double"]],
+	"arena_bench_wood": ["painted_wooden_bench/painted_wooden_bench_2k", []],
+	"arena_crate_02": ["plastic_crate_02/plastic_crate_02_2k", []],
 	# hall: indoor venues (bowling #25, table tennis, boxing)
 	"hall_wet_floor_sign": ["WetFloorSign_01/WetFloorSign_01_2k", []],
+	"hall_fluorescent": ["mounted_fluorescent_lights/mounted_fluorescent_lights_2k", ["mounted_fluorescent_lights_a"]],
+	"hall_hanging_lamp": ["hanging_industrial_lamp/hanging_industrial_lamp_2k", []],
+	"hall_metal_stool": ["metal_stool_02/metal_stool_02_2k", []],
+	"hall_folding_stool": ["folding_wooden_stool/folding_wooden_stool_2k", []],
 }
 
 static var _cache: Dictionary = {}

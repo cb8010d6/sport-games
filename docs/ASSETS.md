@@ -15,7 +15,7 @@ node tools/sync_assets.mjs --check
 通过后使用 Godot 打开 `game/project.godot`。不需要 Blender、npm 安装或 Git LFS。
 中枢的 Python 环境仍按 [开发说明](DEVELOPMENT.md) 安装。
 
-脚本处理 58 组 Poly Haven 素材、222 个文件，当前总量 799,958,793 字节，约 763 MiB。
+脚本处理 66 组 Poly Haven 素材、260 个文件，当前总量 872,844,845 字节，约 832 MiB。
 已有且 SHA-256 一致的文件直接跳过；中断后重跑只会下载缺失或失败的文件。
 单个未完成文件会重新下载，不支持该文件内部的 HTTP 断点续传。
 

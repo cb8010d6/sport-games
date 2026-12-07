@@ -60,3 +60,11 @@ All CC0 (public domain), from https://polyhaven.com.
 - texture `withered_grass` (Withered Grass) by Charlotte Baglioni: https://polyhaven.com/a/withered_grass
 - texture `playground_sand` (Playground Sand) by eye-candy.xyz: https://polyhaven.com/a/playground_sand
 - hdri `kloofendal_48d_partly_cloudy_puresky` (Kloofendal 48d Partly Cloudy (Pure Sky)) by Greg Zaal, Jarod Guest: https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+- model `security_light` (Security Light) by Maximilian Schuster: https://polyhaven.com/a/security_light
+- model `mounted_fluorescent_lights` (Mounted Fluorescent Lights) by Ulan Cabanilla: https://polyhaven.com/a/mounted_fluorescent_lights
+- model `hanging_industrial_lamp` (Hanging Industrial Lamp) by Kuutti Siitonen: https://polyhaven.com/a/hanging_industrial_lamp
+- model `modular_chainlink_fence` (Modular Chainlink Fence) by James Ray Cock, Amal Kumar: https://polyhaven.com/a/modular_chainlink_fence
+- model `metal_stool_02` (Metal Stool 02) by Ulan Cabanilla: https://polyhaven.com/a/metal_stool_02
+- model `folding_wooden_stool` (Folding Wooden Stool) by Ulan Cabanilla: https://polyhaven.com/a/folding_wooden_stool
+- model `painted_wooden_bench` (Painted Wooden Bench) by Kirill Sannikov: https://polyhaven.com/a/painted_wooden_bench
+- model `plastic_crate_02` (Plastic Crate 02) by Fabi_G: https://polyhaven.com/a/plastic_crate_02
