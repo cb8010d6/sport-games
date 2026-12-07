@@ -57,9 +57,12 @@ func _run() -> void:
 		await _m2_checks()
 		await _finish(connections, disconnect_connections, roster_connections, sample_connections)
 		return
-	if not m3_only:
+	if m3_only:
+		await _wait_phase(RSPartyGame.Phase.PLAY, ceili(_game._countdown_time() * 60.0) + 180)
+		_run_demo_steps()
+	else:
 		await _display_checks()
-	await _wait_phase(RSPartyGame.Phase.RESULTS, 30000)
+		await _wait_phase(RSPartyGame.Phase.RESULTS, 30000)
 	_check(_game.phase == RSPartyGame.Phase.RESULTS and _game.hole_index == 2, "natural demo finishes all holes")
 	for p: RSPartyGame.Player in _game.players.values():
 		var state := p.data as RSGolfState
@@ -85,6 +88,17 @@ func _run() -> void:
 	if not m3_only:
 		await _lifecycle()
 	await _finish(connections, disconnect_connections, roster_connections, sample_connections)
+
+
+func _run_demo_steps() -> void:
+	# Drive the real 120 Hz scheduler through the full demo with fewer presentation updates.
+	# Pure demo still uses 1x, and the same tee, timers, bot policy, contacts and result hook.
+	const BATCH := 0.25
+	const BUDGET := 500.0
+	for batch in ceili(BUDGET / BATCH):
+		if _game.phase != RSPartyGame.Phase.PLAY:
+			return
+		_game._play_process(BATCH)
 
 
 func _m3_results_checks() -> void:
