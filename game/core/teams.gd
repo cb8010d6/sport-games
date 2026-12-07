@@ -161,6 +161,36 @@ static func team_score(game: RSPartyGame, team: int) -> int:
 	return game._team_score(members(game, team))
 
 
+static func side(team: int) -> float:
+	## Which end of a shared court a side plays from: red +1.0 (the +Z end, facing -Z, the
+	## camera's default forward), blue -1.0; 1.0 without a side. Games put p.cam behind it.
+	return -1.0 if team == 1 else 1.0
+
+
+# --------------------------------------------------------------------------- views ----
+
+static func wants_view(game: RSPartyGame, p: RSPartyGame.Player) -> bool:
+	## Whether a participant gets a split-screen cell: never a filler, nor the solo computer
+	## (kind "bot") of a game with sides, so one person against the computer fills the screen.
+	## Decided when the player joins: it reads only filler and kind, never team.
+	if p.filler:
+		return false
+	return not (teamed(game) and p.c.kind == "bot")
+
+
+static func view_order(game: RSPartyGame) -> Array:
+	## The participants with a cell, in layout order. Without sides: player number (as always).
+	## With sides: red, then blue, each by player number (anyone not yet on a side last);
+	## RSPartyViews.layout() puts red in the left column and blue in the right.
+	var list: Array = game.ordered().filter(func(p: RSPartyGame.Player) -> bool: return p.cell != null)
+	if not teamed(game):
+		return list
+	var result: Array = []
+	for team in [0, 1, -1]:
+		result.append_array(list.filter(func(p: RSPartyGame.Player) -> bool: return p.team == team))
+	return result
+
+
 static func _unassign(game: RSPartyGame) -> void:
 	for p: RSPartyGame.Player in game.players.values():
 		p.team = -1
