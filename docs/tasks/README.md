@@ -40,6 +40,12 @@
 - 文案：中文原文是 key，用 `tr()` / `RSLang.t()`；`game/i18n/en.json` 只追加，跑 `python tools/i18n_check.py`。
 - 共享且容易冲突的文件（`game/core/party_game.gd`、`game/core/party_ui.gd`、`game/core/tutorial.gd`、`game/tests/test_shell.gd`、`game/i18n/en.json`）只做小而集中的修改，不重排格式。`party_game.gd` 已超过 1000 行（SIZE 警告），新逻辑放进新文件，这个文件只加接线。
 
+## #60 乒乓球
+
+| 阶段 | 任务 | 状态 | 依赖 | 区域 |
+|---|---|---|---|---|
+| [T0](../TABLE_TENNIS_DESIGN.md) | 与 #139 对齐已批准设计、阶段依赖和验收 | 已提 PR #152 | #139 | 设计文档 |
+
 ## #39 框架：新项目共用玩法模块（F5–F10）
 
 概览、已合并内容和依赖图见 [39-00 概览](39-00-overview.md)。全部卡都改 `game/core/`，属于框架区。
@@ -128,9 +134,3 @@
 | [58-29](58-29-freesound-audio.md) | Freesound 音效（维护者下载后加工） | 待领 | 维护者下载原文件、58-28 | 素材 + 框架（`RSSfx.LOOPS`） |
 | [58-30](58-30-sport-icons.md) | 项目图标 SVG + `RSGameModule.icon` 字段 | 待领 | — | 素材 + 框架（一个字段） |
 | [58-31](58-31-signage-atlas.md) | 横幅 / Logo 图集 + 共享旗面着色器 | 待领 | — | 素材 + 着色器 |
-
-## #60 乒乓球
-
-| 阶段 | 任务 | 状态 | 依赖 | 区域 |
-|---|---|---|---|---|
-| [T0](../TABLE_TENNIS_DESIGN.md) | 与 #139 对齐已批准设计、阶段依赖和验收 | 已提 PR #152 | #139 | 设计文档 |
