@@ -87,6 +87,15 @@ game/assets/<类别>/... 本项目素材（来源记录见 docs/ASSETS.md）
 
 正式单人模式使用 `RSSolo.begin(game_id, slot, difficulty)`：一个已分配本地槽的真人和一个电脑对手，共用原有物理、名次和教学流程；只有真人可以写纪录。电脑独占另一个槽，`RSPartyGame` 保证真人缺席时不会自动开局，其他手柄不会加入。项目通过 `bot_error()` / `bot_ability()` 取得难度参数，演示默认参数保持原样。退出到菜单时清除会话。每项目三个分数挑战基于地图 1 的正式个人最佳导出（每档一星），复用 `records.cfg`，不另加进度文件；主菜单标明规则、个人星数与难度。
 
+### 对战与组队
+
+清单 `mode` 写 `versus`（1 对 1）或 `teams`（2 对 2）的项目由 `RSTeams`（`game/core/teams.gd`，静态函数，不持有状态）分队；`individual` 项目的名次、成绩页、积分和分屏完全不变。流程：
+
+- **倒数开始**（`RSTeams.begin_round`）：人数不够时在空闲玩家号上补电脑（`Player.filler`，同时是 `fake`，id 为 −10、−11…，灰色、名称“电脑”），再按“真人按玩家号在前、电脑在后，交替红 / 蓝”设 `Player.team`（0 红队、1 蓝队）。**回大厅**（`end_round`）移除补位电脑、`team` 恢复 −1。大厅只显示配对预览（`RSTeams.lobby_line`），看不到补位电脑。
+- **钩子**（`RSPartyGame`，都有默认实现）：`_team_mode()`（默认读清单）、`_team_size(count)`（每队人数，例如乒乓球 2 人 1v1、3–4 人 2v2）、`_assign_teams(list, size)`、`_team_score(members)`（默认队员分数之和）。项目照常写 `p.score`；补位电脑由项目像 `--demo` 机器人一样驱动。
+- **视口**：补位电脑、分队项目里的单人电脑没有分屏格子，`p.cam`、`p.hud`、`p.cell` 为 `null`，项目代码要判空；它们照常计分、排名。分屏按队排列（红队左列、蓝队右列）。`RSTeams.side(p.team)` 给出这队守的端线（红队 +1：站在 +Z 端、面向 −Z），项目据此把 `p.cam` 放到自己端线后面。
+- **名次与成绩**：`ranked_players()` 先按队分、再按个人分；全队同名次（两队就是第 1、2 名，平分都是第 1 名），`RSTournament` 按这个名次给全队同样的派对积分（补位电脑不进积分）。成绩页按队分块（`RSTeams.result_lines`），OLED 显示队名次和队分。领奖时调用 `_podium.present_places(RSTeams.places(self, ranked_players()))`，不要伪造个人分数数组去凑名次。
+
 调试参数（`--` 之后）只在 `party_game.gd` 和 `main_menu.gd` 里解析（ARCH-ARGS）：`--demo=N`、`--shots=<前缀>`、`--map=N`、`--game=<id>`、`--dump-catalog=<文件>`；项目自己的参数通过 `_parse_arg(arg)` 拿到。唯一例外是 `--hub-port=N`：`ControllerHub` 必须在任何场景之前绑定端口，所以由它自己读取（`# allow: ARCH-ARGS`），见第 4 节。
 
 ## 3. 公共模块
@@ -108,7 +117,8 @@ game/assets/<类别>/... 本项目素材（来源记录见 docs/ASSETS.md）
 | 退出 | `RSExit.quit(get_tree(), code)`：暂停场景、停掉所有声音、按真实时间等 350 ms 让音频线程释放，再退出。菜单和 `RSPartyGame` 调用 `RSExit.install(tree)`，关窗口也走这条路 | 直接 `get_tree().quit()`（ARCH-QUIT），退出时会报音频资源泄漏 |
 | 界面 | `RSUi.theme / label / panel_style`；大厅、成绩、暂停在 `RSPartyUi`、`RSPauseMenu` | 每个项目自建一套面板样式 |
 | 开场飞越 | `RSIntro.apply(camera, elapsed, duration, start, via, end, look_start, look_end, fov_start, fov_end, look_delay)`：公共二次 Bézier 飞越、视线过渡与 FOV；`RSIntro.fade` 提供标题淡入淡出 | 项目各自重写相同插值公式 |
-| 分屏 | `RSPartyViews`（`views`）；每个玩家的相机在 `p.cam`，可见层为 `1 | 1 << 玩家号` | 自建 SubViewport |
+| 分屏 | `RSPartyViews`（`views`）；每个玩家的相机在 `p.cam`，可见层为 `1 | 1 << 玩家号`；`views.viewers()` 是真正有格子的参赛者 | 自建 SubViewport；假设每个参赛者都有 `p.cam` |
+| 对战与组队 | `RSTeams`：清单 `mode` + `_team_*` 钩子，`Player.team`、补位电脑、按队排名 / 名次（`places`）、按队分屏、端线朝向 `side(team)`、成绩页与大厅配对文字 | 项目自己分队、补电脑、算队名次或改派对积分 |
 | 慢动作回放 | `RSReplay.record / since / duration / lead_out` 管理内存中的时间窗口与片段；每玩家一个 `RSReplay`，`reset(clip)` 后以成绩阶段秒数 `sample(elapsed, speed)` 取得帧对、插值和新跨越的帧范围 | 项目各自维护播放游标和相同的时间采样算法 |
 | 画面设置 | `RSSettings.apply(tree)`、`apply_viewport(vp)`、`environment(env)`、`sun_shadows(sun)`、`local_shadows(light)`（点光 / 聚光阴影按画质和视图数门控）；`apply_world(root)` 刷新子树内 `QUALITY_GROUP` 的 `apply_quality()`，监听者只读设置、不保存，人物材质共用构建时的门控规则 | 写死阴影、抗锯齿、帧率 |
 | 文案 | 节点里 `tr("中文")`，静态代码里 `RSLang.t("中文")`；英文在 `game/i18n/en.json` | 直接写英文、拼接句子 |
@@ -116,7 +126,7 @@ game/assets/<类别>/... 本项目素材（来源记录见 docs/ASSETS.md）
 | 水面 | `RSWater`（共享波浪数学）、`RSWaterSurface`（水面与同一游戏时钟的高度查询）、`RSWaterWake`（固定容量尾迹、`splash` 浪花） | 项目另写波浪公式或独立计时的水面 / 尾迹 |
 | 场馆构件 | `RSArena`（看台 / 围挡）、`RSArenaLights`（灯架）、`RSScoreboard`（记分牌）、`RSCrowd.fill_seats`（按座位填观众）、`RSArenaHall`（室内壳与环境） | 项目自建通用场馆构件或绕开 `RSSettings` 的室内效果 |
 | 人物 | `RSHumanRig` 子类（MPFB 角色，FK / IK 姿态） | 另做一套骨骼控制 |
-| 领奖台 | `RSPodium.configure(steps, footprint, extra, spacing, font, buried)` 在场景加载时建模；`present(scores)`、`rank(i)`、`cheer(i)`、`spot(i)`、`apply_camera(...)` 共用名次、台面、世界坐标站位和推进镜头；`fit_left(camera)` 为右侧成绩留出空间，`reset()` 隐藏并清除上一局名次 | 三个项目重复搭建台阶、计算名次与镜头公式 |
+| 领奖台 | `RSPodium.configure(steps, footprint, extra, spacing, font, buried)` 在场景加载时建模；`present(scores)`（分队项目用 `present_places(places)`）、`rank(i)`、`cheer(i)`、`spot(i)`、`apply_camera(...)` 共用名次、台面、世界坐标站位和推进镜头；`fit_left(camera)` 为右侧成绩留出空间，`reset()` 隐藏并清除上一局名次 | 三个项目重复搭建台阶、计算名次与镜头公式 |
 | 存档 | 只在 `core` 里读写 `user://`（ARCH-SAVE）：`RSSettings`（settings.cfg），还有 `RSProfiles`（profiles.cfg）、`RSRecords`（records.cfg）、`RSTournament`（内存中的派对赛） | 项目自己写文件 |
 
 ## 4. 数据与接口

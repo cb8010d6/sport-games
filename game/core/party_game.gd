@@ -668,6 +668,9 @@ func finish_round() -> void:
 	var lines := PackedStringArray()
 	var results: Array = []
 	var places := RSTeams.places(self, list)
+	var teamed := RSTeams.teamed(self)
+	if teamed:
+		lines.append_array(RSTeams.result_lines(self, list, places))
 	for i in list.size():
 		var p: Player = list[i]
 		var rank := places[i]
@@ -675,16 +678,17 @@ func finish_round() -> void:
 		if can_record(p):
 			fresh = RSRecords.submit(game_id(), map_index, p.c.player, p.score)
 		var medal: Color = RSPodium.TRIMS[rank - 1] if rank <= RSPodium.TRIMS.size() else RSUi.TEXT_MUTED
-		lines.append(tr("[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]P%d[/color]  %d 分[/font_size]\n[color=#%s]%s[/color]") % [
-			medal.to_html(false), rank, color_of(p).to_html(false), p.c.player, p.score,
-			RSUi.TEXT_MUTED.to_html(false), RSProfiles.bbcode(name_of(p)) + " · " + _result_detail(p)])
+		if not teamed:
+			lines.append(tr("[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]P%d[/color]  %d 分[/font_size]\n[color=#%s]%s[/color]") % [
+				medal.to_html(false), rank, color_of(p).to_html(false), p.c.player, p.score,
+				RSUi.TEXT_MUTED.to_html(false), RSProfiles.bbcode(name_of(p)) + " · " + _result_detail(p)])
 		if fresh:
-			lines.append("[color=#%s]" % RSUi.HIGHLIGHT.to_html(false) + tr("新纪录！") + "[/color]")
+			lines.append("[color=#%s]" % RSUi.HIGHLIGHT.to_html(false) + (tr("P%d 新纪录！") % p.c.player if teamed else tr("新纪录！")) + "[/color]")
 		if solo_mode and can_record(p) and map_index == 0:
 			lines.append(tr("挑战星数：%d / 3（地图 1 个人最佳）") % RSSolo.stars(game_id(), p.c.player))
 		if not p.filler:   # fillers take no party points
 			results.append({"slot": p.c.player, "rank": rank, "score": p.score})
-		send_ui(p, {"clear": true, "title": "RESULT", "main": "#%d" % rank, "sub": "%d PTS" % p.score,
+		send_ui(p, {"clear": true, "title": "RESULT", "main": "#%d" % rank, "sub": "%d PTS" % (RSTeams.team_score(self, p.team) if teamed else p.score),
 			"legends": ["NEXT" if RSTournament.active() else "AGAIN", "", "MENU", null]})
 		haptic(p, "win" if rank == 1 else "hit")
 	if not benchmark_mode and RSTournament.active():
