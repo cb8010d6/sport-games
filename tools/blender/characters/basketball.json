@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "sport": "basketball",
+  "clothes": [
+    ["male_casualsuit04", "shoes02"],
+    ["female_casualsuit01", "shoes06"],
+    ["male_casualsuit06", "shoes05"],
+    ["female_casualsuit02", "shoes05"]
+  ],
+  "ops": ["cut_sleeves:upperarm", "cut_shorts:above_knee", "split:jacket,pants"],
+  "materials": ["jacket", "pants"]
+}

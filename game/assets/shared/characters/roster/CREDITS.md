@@ -1,13 +1,14 @@
 # 共享素材：characters/roster
 
-用途：阵容身体：`<avatar_id>/body.gltf`（含骨架、头发、眼睛）
+用途：`roster.json` 记录 avatar 0–3 的阵容身份，各项目用同一份体型、肤色及头部素材配置。
 
 常见来源：项目脚本生成（MPFB）。规则见 [docs/ASSETS.md](../../../../../docs/ASSETS.md#共享素材库) 与 [总索引](../../CREDITS.md)。
 
-目前没有文件。新增文件时每个文件一行，不留空项：
+沿用滑板原有 rider0–3 的参数。贴图与人体素材来自 [MakeHuman 官方系统素材包](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)。
 
 | 文件 | 来源类型 | 原始页面 / 生成脚本 | 资产 ID / 标题 | 作者 | 许可 | 下载日期 | 原始文件名与 SHA-256 | 加工步骤（脚本 + 参数） |
 |---|---|---|---|---|---|---|---|---|
+| `roster.json` | 项目配置 | `tools/blender/make_skaters.py` | rider0–3 → avatar 0–3 | Regina Sports 贡献者、MakeHuman Community | CC0-1.0 | 不适用，沿用仓库配置 | `tools/blender/make_skaters.py` 的 `VARIANTS` 与官方系统素材 ID | 提取身份字段，由 `tools/blender/make_character.py` 读取 |
 
 - 外部 CC0（ambientCG、Kenney 等）：填原始页面 URL、作者、下载日期、原始文件名与 SHA-256，并在
   `docs/THIRD_PARTY.md` 增加该来源一节。

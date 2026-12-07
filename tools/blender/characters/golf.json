@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "sport": "golf",
+  "clothes": [
+    ["male_casualsuit04", "shoes03"],
+    ["female_casualsuit02", "shoes06"],
+    ["male_casualsuit06", "shoes02"],
+    ["female_casualsuit01", "shoes05"]
+  ],
+  "ops": ["cut_sleeves:forearm", "split:jacket,pants"],
+  "op_avatar_ids": {"cut_sleeves:forearm": [0, 2]},
+  "materials": ["jacket", "pants"]
+}

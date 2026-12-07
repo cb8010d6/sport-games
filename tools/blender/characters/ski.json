@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "sport": "ski",
+  "clothes": [
+    ["male_casualsuit05", "shoes03"],
+    ["male_casualsuit05", "shoes06"],
+    ["male_casualsuit03", "shoes02"],
+    ["male_casualsuit02", "shoes05"]
+  ],
+  "ops": ["split:jacket,pants", "gloves"],
+  "materials": ["jacket", "pants", "glove"]
+}
