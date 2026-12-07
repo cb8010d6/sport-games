@@ -1,11 +1,14 @@
-"""Run table-tennis rules, fixed-step and party lifecycle checks in isolated headless Godot."""
+"""Run table-tennis rules, motion, fixed-step and two-map demos in isolated headless Godot."""
 
 from __future__ import annotations
 
 import argparse
+import json
+import tempfile
 from pathlib import Path
 
 from smoke_game import ROOT, checked_run
+from smoke_test import validate_result
 
 
 def main() -> None:
@@ -25,6 +28,21 @@ def main() -> None:
         if not report:
             raise RuntimeError(f"Godot exited without reporting {scene}\n{output}")
         print(report if demo is None else f"Demo argument {demo}: {report}", flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="rs-table-tennis-") as directory:
+        for map_index in range(2):
+            report_file = Path(directory) / f"demo-{map_index}.json"
+            checked_run([
+                *command,
+                "res://scenes/table_tennis/table_tennis_game.tscn",
+                "--",
+                "--demo=2",
+                f"--map={map_index}",
+                f"--smoke-report={report_file}",
+            ], timeout=60)
+            result = json.loads(report_file.read_text(encoding="utf-8"))
+            validate_result(result, "table_tennis", map_index, 2)
+            print(f"Map {map_index + 1}: demo 2 reached RESULTS", flush=True)
 
 
 if __name__ == "__main__":
