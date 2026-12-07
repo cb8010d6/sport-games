@@ -1,6 +1,6 @@
 class_name RSGolfState
 extends RefCounted
-## Scene/input adapter around pure rules and a separate 120 Hz physical ball; no G4 gestures.
+## A player's scene, hand input and camera state around the shared rules and physical ball.
 
 class Visual extends RefCounted:
 	## Read-only presentation: inflated mesh radius never enters the physical ball or rules.
@@ -182,8 +182,14 @@ var rules := RSGolfRules.new()
 var events: Array[RSGolfRules.Event] = []  ## reused at 120 Hz; entries exist only on contact
 var ball: MeshInstance3D
 var visual: Visual
-var camera_focus := Vector3.ZERO
-var camera_ready := false
+var camera := RSGolfCamera.new()
+var swing := RSGolfSwing.new()
+var stick := RSTiltStick.new()
+var heading := Vector3.FORWARD
+var target_distance := 0.0
+var club := 0
+var stroke_mode := RSGolfShot.Mode.FULL
+var human_shot := Vector3.ZERO
 var motion := RSGolfBall.new()
 var position: Vector3:
 	get:
@@ -244,6 +250,8 @@ func request(at_tick: int) -> void:
 
 
 func cancel_input() -> void:
+	swing.cancel()
+	human_shot = Vector3.ZERO
 	armed = false
 	requested = false
 	_command = null
@@ -253,7 +261,11 @@ func launch(target: Vector3) -> bool:
 	if not requested:
 		return false
 	requested = false
-	if not _aim.aim(_world, position, target, reach_index):
+	var manual := human_shot.x > 0.0
+	var aimed := _aim.aim(_world, position, target, club if manual else reach_index,
+		stroke_mode if manual else -1, human_shot.z)
+	human_shot = Vector3.ZERO
+	if not aimed:
 		_command = null
 		return false
 	_shot = rules.try_stroke(_command)

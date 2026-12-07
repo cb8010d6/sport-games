@@ -18,6 +18,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=ROOT / "audit-output/golf-m1")
     parser.add_argument("--maps", type=int, nargs="+", choices=(0, 1), default=(0, 1))
     parser.add_argument("--players", type=int, nargs="+", choices=(1, 2, 4), default=(1, 2, 4))
+    parser.add_argument("--m2-only", action="store_true", help="Check synthetic input and presentation timing without a full match")
     args = parser.parse_args()
     executable = find_godot(args.godot)
     output = args.output.resolve()
@@ -25,11 +26,13 @@ def main() -> int:
         parser.error("--output must be a new directory; preserve prior attempts")
     output.mkdir(parents=True)
     cases = [(index, count, "") for index in dict.fromkeys(args.maps) for count in dict.fromkeys(args.players)]
-    cases += [(0, 1, kind) for kind in ("negative", "nan")]
+    if not args.m2_only:
+        cases += [(0, 1, kind) for kind in ("negative", "nan")]
     for map_index, players, invalid in cases:
         case = f"invalid-{invalid}" if invalid else f"map-{map_index}-players-{players}"
         userdata = output / "user-data" / case
-        env = dict(os.environ, RS_TEST_MODE="1", RS_GOLF_INVALID_DELTA=invalid)
+        env = dict(os.environ, RS_TEST_MODE="1", RS_GOLF_INVALID_DELTA=invalid,
+                   RS_GOLF_M2_ONLY="1" if args.m2_only else "")
         for key in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
             directory = userdata / key.lower()
             directory.mkdir(parents=True)
