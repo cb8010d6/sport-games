@@ -10,10 +10,13 @@ const FULL_START := 4.0 ## rad/s
 const PUTT_START := 0.8
 const FORWARD_AXIS := 0.65
 const MAX_TWIST := PI / 6.0 ## radians
+const ANIMATION_ARC := 1.4 ## rad of tracked controller travel
 const MAX_SIDE_SPIN := 60.0 ## rad/s
 
 var output := Vector3.ZERO ## power, yaw (rad), side spin (rad/s)
 var power_preview := 0.0
+var backswing := 0.0 ## normalized from the recent signed controller motion
+var delivering := false
 var _detector: RSSwingDetector
 var _candidate: Dictionary = {}
 var _putt := false
@@ -67,9 +70,12 @@ func feed(controller: RSController, count: int) -> void:
 		if not is_finite(sample) or sample <= cursor or sample - cursor > MAX_SILENCE:
 			cancel()
 			return
+		var gyro := controller.motion_gyro(controller.hist_gyro[index])
+		backswing = clampf(backswing - gyro.x * (sample - cursor) / ANIMATION_ARC, 0.0, 1.0)
+		delivering = gyro.x > FULL_START * 0.25
 		cursor = sample
 		if _released_at == INF:
-			power_preview = maxf(power_preview, power_for(controller.motion_gyro(controller.hist_gyro[index]).length(), _putt))
+			power_preview = maxf(power_preview, power_for(gyro.length(), _putt))
 	if cursor - controller.hist_time[controller.history_index(n - 1)] > _detector.max_batch_span:
 		cancel()
 		return
@@ -107,6 +113,8 @@ func cancel() -> void:
 	_candidate.clear()
 	output = Vector3.ZERO
 	power_preview = 0.0
+	backswing = 0.0
+	delivering = false
 
 
 func _on_finished(_controller: RSController, summary: Dictionary) -> void:

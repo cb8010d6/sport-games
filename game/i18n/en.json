@@ -530,5 +530,9 @@
  "本局比分 %d:%d · 和局": "Match score %d:%d · Draw",
  "B 发球": "B Serve",
  "B 回球": "B Return",
- "擦网重发": "Let · Serve again"
+ "擦网重发": "Let · Serve again",
+ "一杆进洞回放": "Hole-in-one replay",
+ "进洞推杆回放": "Holed putt replay",
+ "开球回放": "Drive replay",
+ "最佳一杆回放": "Best shot replay"
 }

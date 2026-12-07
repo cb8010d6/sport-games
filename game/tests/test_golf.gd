@@ -39,7 +39,8 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 	var m2_only := OS.get_environment("RS_GOLF_M2_ONLY") == "1"
-	if not m2_only:
+	var m3_only := OS.get_environment("RS_GOLF_M3_ONLY") == "1"
+	if not m2_only and not m3_only:
 		RuleCases.run(_check)
 		_projection_checks()
 	var connections := ControllerHub.button_pressed.get_connections().size()
@@ -56,8 +57,12 @@ func _run() -> void:
 		await _m2_checks()
 		await _finish(connections, disconnect_connections, roster_connections, sample_connections)
 		return
-	await _display_checks()
-	await _wait_phase(RSPartyGame.Phase.RESULTS, 30000)
+	if m3_only:
+		await _wait_phase(RSPartyGame.Phase.PLAY, ceili(_game._countdown_time() * 60.0) + 180)
+		_run_demo_steps()
+	else:
+		await _display_checks()
+		await _wait_phase(RSPartyGame.Phase.RESULTS, 30000)
 	_check(_game.phase == RSPartyGame.Phase.RESULTS and _game.hole_index == 2, "natural demo finishes all holes")
 	for p: RSPartyGame.Player in _game.players.values():
 		var state := p.data as RSGolfState
@@ -79,8 +84,53 @@ func _run() -> void:
 	_check(_game.phase_time == committed_time and _game._result_committed, "result commit is idempotent")
 	for slot in range(1, 5):
 		_check(RSRecords.best("golf", _game.map_index, slot) == -1, "no personal best submitted")
-	await _lifecycle()
+	_m3_results_checks()
+	if not m3_only:
+		await _lifecycle()
 	await _finish(connections, disconnect_connections, roster_connections, sample_connections)
+
+
+func _run_demo_steps() -> void:
+	# Drive the real 120 Hz scheduler through the full demo with fewer presentation updates.
+	# Pure demo still uses 1x, and the same tee, timers, bot policy, contacts and result hook.
+	const BATCH := 0.25
+	const BUDGET := 500.0
+	for batch in ceili(BUDGET / BATCH):
+		if _game.phase != RSPartyGame.Phase.PLAY:
+			return
+		_game._play_process(BATCH)
+
+
+func _m3_results_checks() -> void:
+	var records: Array = []
+	var active_replays := 0
+	for p: RSPartyGame.Player in _game.ordered():
+		var state := p.data as RSGolfState
+		records.append([p.score, state.rules.summary(), state.position])
+		if state.replay.kind != RSGolfReplayChoice.Kind.NONE:
+			active_replays += 1
+	_check(active_replays > 0, "natural match saves a best legal stroke")
+	var audio_before := _game.find_children("*", "AudioStreamPlayer", true, false).size()
+	_game.phase_time = _game._replay_at
+	_game._results_process(0.0)
+	_game.phase_time += 0.2
+	_game._results_process(0.2)
+	var after: Array = []
+	for p: RSPartyGame.Player in _game.ordered():
+		var state := p.data as RSGolfState
+		after.append([p.score, state.rules.summary(), state.position])
+	_check(after == records, "replay never changes the balls, rules or scores")
+	_check(audio_before == _game.find_children("*", "AudioStreamPlayer", true, false).size(), "replay never spawns a second sound")
+	if _game.players.size() >= 3:
+		var order := _game.ordered()
+		for i in order.size():
+			(order[i] as RSPartyGame.Player).score = 6 if i < 2 else 4 - i
+		_game.phase_time = _game._podium_at
+		_game._results_process(0.0)
+		_check(_game._podium.rank(0) == 1 and _game._podium.rank(1) == 1 and _game._podium.rank(2) == 3,
+			"the scene podium preserves the shared 1/1/3 ranks")
+		for i in order.size():
+			(order[i] as RSPartyGame.Player).score = records[i][0]
 
 
 func _finish(connections: int, disconnect_connections: int, roster_connections: int, sample_connections: int) -> void:
@@ -234,7 +284,7 @@ func _m2_checks() -> void:
 			_game._play_process(RSGolfGame.CARD_SECONDS)
 			_game._play_process(RSGolfGame.NEXT_INTRO)
 	_check(_game.phase == RSPartyGame.Phase.RESULTS and state.motion.mode == RSGolfBall.Mode.HOLED
-		and _game.results_delay == RSGolfCamera.CUP_SECONDS and not _game.ui.results_panel.visible,
+		and _game._replay_at == RSGolfCamera.CUP_SECONDS and not _game.ui.results_panel.visible,
 		"final cup contact keeps its close-up before showing results")
 	_game.restart_round()
 	await _wait_phase(RSPartyGame.Phase.COUNTDOWN, 8)
@@ -244,7 +294,7 @@ func _m2_checks() -> void:
 
 func _lifecycle() -> void:
 	_game.restart_round()
-	await _wait_phase(RSPartyGame.Phase.PLAY, 400)
+	await _wait_phase(RSPartyGame.Phase.PLAY, ceili(_game._countdown_time() * 60.0) + 60)
 	var p: RSPartyGame.Player = _game.ordered()[0]
 	var state := p.data as RSGolfState
 	_check(_game.hole_index == 0 and state.rules.score() == 0 and state.rules.summary()["holes"][2]["strokes"] == 0, "restart clears previous round")
@@ -307,7 +357,8 @@ func _lifecycle() -> void:
 		await get_tree().process_frame
 	_check(_game.map_index == expected_map and _game.course.map_index == expected_map, "public map picker rebuilds selected map")
 	_check(old_course.get_ref() == null and old_world.get_ref() == null, "old map and environment released")
-	_check(_game._world.get_child_count() == 3, "one course, sky and sun remain")
+	_check(_game._world.get_child_count() == 4 and _game._podium.get_parent() == _game._world,
+		"one course, sky, sun and podium remain")
 	_check(state.rules.score() == 0 and state.rules.stroke_count() == 0 and _game.hole_index == 0, "map switch clears project state")
 	_disconnect_checks(p)
 	_deadline_checks(p)
@@ -423,6 +474,7 @@ func _coordination_setup(human: RSPartyGame.Player, bot: RSPartyGame.Player, see
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var state := bot.data as RSGolfState
+	state.bot.reset(seed_value)
 	var distance := rng.randf_range(80, 180)
 	var placed := false
 	var support := RSGolfWorldHit.new()
