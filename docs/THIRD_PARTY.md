@@ -53,6 +53,13 @@ the project's generation scripts and generated characters are included.
 This finding applies to the documented system assets, not arbitrary community-contributed
 packs. The software/add-on license and exported core-asset license are distinct.
 
+The key pose data in `game/assets/shared/characters/poses/` comes from four single-frame
+tennis BVHs by joachip and punkduck from the
+[MakeHuman Community Poses 02 pack](https://static.makehumancommunity.org/assets/assetpacks/poses02.html),
+released under CC0-1.0. The repository includes only the converted body-space rotations.
+The [pose credits](../game/assets/shared/characters/poses/CREDITS.md) record the original
+files, archive checksum and conversion command.
+
 ## Tree impostors
 
 Location: `game/assets/golf/trees/`; processor: `tools/blender/bake_impostor.py`.

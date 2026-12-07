@@ -10,7 +10,7 @@
 
 | 子目录 | 内容 | 来源记录 | 文件数 |
 |---|---|---|---:|
-| `characters/` | 阵容身份、项目完整角色、共享贴图（P1） | [CREDITS](characters/CREDITS.md) | 11 |
+| `characters/` | 阵容身份、项目完整角色、共享贴图和关键姿态（P1） | [CREDITS](characters/CREDITS.md) | 12 |
 | `crowd/` | 观众低模 + impostor 图集（P2，A2） | [CREDITS](crowd/CREDITS.md) | 0 |
 | `arena/` | 看台、灯塔、记分牌、裁判椅等（P2，A1–A7） | [CREDITS](arena/CREDITS.md) | 0 |
 | `equipment/` | 球拍、球、球网、拳套、拳台、水上摩托等（P5，B1–B10） | [CREDITS](equipment/CREDITS.md) | 0 |
@@ -18,6 +18,8 @@
 | `vegetation/` | 树 / 灌木 impostor（P2，#26 合入后迁来） | [CREDITS](vegetation/CREDITS.md) | 0 |
 | `vfx/` | 粒子图集、拖尾 / 冲击贴图（P6） | [CREDITS](vfx/CREDITS.md) | 0 |
 | `signage/` | Logo、横幅、场地图案（P7） | [CREDITS](signage/CREDITS.md) | 0 |
+
+- `characters/poses/`：MPFB 身体空间关键姿态，[来源与转换步骤](characters/poses/CREDITS.md)。
 
 新增文件时同步更新上表文件数、所在子目录 CREDITS、`docs/ASSET_MANIFEST.json`（重新生成）、
 `docs/ASSETS.md` 的体积统计；外部来源另在 `docs/THIRD_PARTY.md` 增加一节。

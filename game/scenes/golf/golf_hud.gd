@@ -56,8 +56,8 @@ static func card(game: RSPartyGame, overlay: Control, entries: Array[Dictionary]
 	k = minf(k, available / 720.0)
 	var width := 670.0 * k
 	var left := (available - width) * 0.5
-	var top := overlay.size.y * 0.5 - 123.0 * k
 	var height := (155.0 + entries.size() * 37.0) * k
+	var top := overlay.size.y - height - 16.0 * k if results else overlay.size.y * 0.5 - 123.0 * k
 	if not results:
 		game.draw_box(overlay, Rect2(Vector2.ZERO, overlay.size), RSUi.SCRIM)
 	game.draw_box(overlay, Rect2(Vector2(left, top), Vector2(width, height)), RSUi.SURFACE)
