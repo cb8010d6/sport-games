@@ -62,7 +62,7 @@ func present(scores: PackedInt64Array) -> void
 
 项目侧用法（写进 ARCHITECTURE）：分队项目领奖时调用 `_podium.present_places(RSTeams.places(self, ranked_players()))`，不要伪造个人分数数组去凑名次。
 
-新增文案（`en.json` 追加）：`"红队"`、`"蓝队"`、`"红队：%s　蓝队：%s"`、`"P%d 新纪录！"`、`"[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]%s[/color]  %d 分[/font_size]"`（如果 39-02 还没合入，`"电脑"` 也在这里加；重复的 key 只留一份）。
+新增文案（`en.json` 追加；`"红队"`、`"蓝队"` 已由 39-01 加入）：`"红队：%s　蓝队：%s"`、`"P%d 新纪录！"`、`"[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]%s[/color]  %d 分[/font_size]"`（如果 39-02 还没合入，`"电脑"` 也在这里加；重复的 key 只留一份）。
 
 ## 依赖与顺序
 

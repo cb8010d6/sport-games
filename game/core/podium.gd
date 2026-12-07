@@ -73,8 +73,9 @@ func reset() -> void:
 
 
 func present(scores: PackedInt64Array) -> void:
+	## Places from scores in ranked order (competition ranking: 30 / 30 / 10 -> 1, 1, 3).
 	assert(scores.size() <= 4)
-	_ranks.clear()
+	var places := PackedInt32Array()
 	for i in scores.size():
 		assert(i == 0 or scores[i - 1] >= scores[i])
 		var score := scores[i]
@@ -82,10 +83,22 @@ func present(scores: PackedInt64Array) -> void:
 		for other in scores:
 			if other > score:
 				place += 1
-		_ranks.append(place)
+		places.append(place)
+	present_places(places)
+
+
+func present_places(places: PackedInt32Array) -> void:
+	## Set the podium for given places (1..4, non-decreasing, at most four), e.g. a team game's
+	## RSTeams.places(): [1, 1, 2, 2] puts the winners at the first step's height and the
+	## losers at the second's.
+	assert(places.size() <= 4)
+	_ranks.clear()
+	for i in places.size():
+		assert(places[i] >= 1 and places[i] <= 4 and (i == 0 or places[i - 1] <= places[i]))
+		_ranks.append(places[i])
 	for i in 4:
 		var place := rank(i)
-		var enabled := i < 3 or (i < scores.size() and place <= 3)
+		var enabled := i < 3 or (i < places.size() and place <= 3)
 		_blocks[i].visible = enabled
 		_bands[i].visible = enabled
 		_labels[i].visible = enabled
@@ -100,8 +113,8 @@ func present(scores: PackedInt64Array) -> void:
 		_labels[i].text = str(place)
 		_labels[i].modulate = TRIMS[place - 1].darkened(0.25)
 		_labels[i].position = Vector3(at.x, at.y * 0.5, at.z + _footprint.y * 0.5 + 0.01)
-	_cache_bounds(scores.size())
-	visible = not scores.is_empty()
+	_cache_bounds(places.size())
+	visible = not places.is_empty()
 
 
 func rank(index: int) -> int:

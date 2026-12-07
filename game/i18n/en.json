@@ -488,5 +488,12 @@
  "还没有手柄。\n先运行 hub/run_hub.bat，然后打开 Regina，或用手机扫右边的二维码。": "No controllers yet.\nRun hub/run_hub.bat, then switch on a Regina or scan the QR code on the right with your phone.",
  "机器人 %d": "Bot-%d",
  "回放": "REPLAY",
- "像挥拍一样快速挥动手柄（正手或反手都可以）": "Swing the controller quickly like a racket (forehand or backhand)"
+ "像挥拍一样快速挥动手柄（正手或反手都可以）": "Swing the controller quickly like a racket (forehand or backhand)",
+ "红队": "Red",
+ "蓝队": "Blue",
+ "电脑": "CPU",
+ "、": ", ",
+ "红队：%s　蓝队：%s": "Red: %s   Blue: %s",
+ "P%d 新纪录！": "P%d new personal best!",
+ "[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]%s[/color]  %d 分[/font_size]": "[font_size=30][color=#%s]#%d[/color]  [color=#%s]%s[/color]  %d pts[/font_size]"
 }

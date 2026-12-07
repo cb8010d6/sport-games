@@ -98,6 +98,9 @@ func update_lobby() -> void:
 				lines.append(tr("P%d 本项目缺席：0 大赛积分，保留此前积分") % slot)
 	if game.solo_mode:
 		lines.append(tr("单人挑战 · %s · P%d 对战电脑") % [RSSolo.difficulty_name(), RSSolo.slot])
+	var pairing := RSTeams.lobby_line(game)   # "" without sides
+	if not pairing.is_empty():
+		lines.append(pairing)
 	var text := "\n".join(lines)
 	if _lobby_players.text != text:
 		_lobby_players.text = text

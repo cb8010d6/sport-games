@@ -103,6 +103,17 @@ func _math() -> void:
 					_check(camera.global_position.distance_to(position) < 0.001, "framing is stable on repeated updates")
 			podium.reset()
 			_check(not podium.visible and podium._ranks.is_empty() and podium._bounds.is_empty(), "reset clears the previous ceremony")
+		for item: Array in CASES:
+			podium.present(PackedInt64Array(item[0]))
+			var by_scores := _snapshot(podium)
+			podium.present_places(PackedInt32Array(item[1]))
+			_check(_snapshot(podium) == by_scores, "present(scores) equals present_places(their places)")
+		podium.present_places(PackedInt32Array([1, 1, 2, 2]))
+		for i in 4:
+			var place: int = [1, 1, 2, 2][i]
+			var local := podium.to_local(podium.spot(i))
+			_check(podium.rank(i) == place and is_equal_approx(local.y, float(profile.steps[place - 1][1])) and podium._blocks[i].visible,
+				"2v2 podium: winners at the first step's height, losers at the second's")
 		podium.present(PackedInt64Array())
 		_check(not podium.visible, "no participants produce no phantom winners")
 		podium.apply_camera(camera, 0, 0, 0, 0, 0, 1, 0, 2)
@@ -111,6 +122,15 @@ func _math() -> void:
 		await _frames(1)
 	parent.queue_free()
 	await _frames(1)
+
+
+func _snapshot(podium: RSPodium) -> Array:
+	## Everything present() sets, for comparing two ways of reaching the same places.
+	var spots: Array = []
+	for i in 4:
+		spots.append([podium.rank(i), podium.spot(i), podium._blocks[i].visible, podium._blocks[i].position,
+			(podium._blocks[i].mesh as BoxMesh).size, podium._labels[i].text, podium._bands[i].material_override])
+	return [podium._ranks, spots, podium._bounds.duplicate(), podium.visible]
 
 
 func _state(id: String, p: RSPartyGame.Player) -> Variant:
