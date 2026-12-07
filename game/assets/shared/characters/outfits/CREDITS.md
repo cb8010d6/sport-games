@@ -1,13 +1,17 @@
 # 共享素材：characters/outfits
 
-用途：项目服装：`<sport>/<sport>_<outfit>.gltf`，绑定同一骨架
+用途：每个项目和 avatar 一份完整的 `<sport>/avatar<N>.gltf` 与 `.bin`，包含身体、服装、头发、眼睛及骨架。
 
 常见来源：项目脚本生成（MPFB）。规则见 [docs/ASSETS.md](../../../../../docs/ASSETS.md#共享素材库) 与 [总索引](../../CREDITS.md)。
 
-目前没有文件。新增文件时每个文件一行，不留空项：
+输入来自 [MakeHuman 官方系统素材包](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)和 [MPFB 核心素材](https://static.makehumancommunity.org/mpfb/faq/use_in_closed_source.html)。
+系统素材的 CC0 声明署名为 Data Collection AB、Joel Palmius、Jonas Hauquier。样例使用 Blender 4.5.3 LTS、MPFB 2.0.18。
+复现命令为 `blender --background --python tools/blender/make_character.py -- skate 0`。按阵容塑形、拟合服装并烘焙遮罩后，只对服装、鞋和头发应用 LOD0 三角面上限，最后导出骨架和外置共享贴图。
 
 | 文件 | 来源类型 | 原始页面 / 生成脚本 | 资产 ID / 标题 | 作者 | 许可 | 下载日期 | 原始文件名与 SHA-256 | 加工步骤（脚本 + 参数） |
 |---|---|---|---|---|---|---|---|---|
+| `skate/avatar0.gltf` | 项目生成 | `tools/blender/make_character.py` | skate / avatar0 | MakeHuman Community | CC0-1.0 | 不适用，从已有官方素材包生成 | `base.obj`、`game_engine`、`young_caucasian_male`、`low-poly`、`brown`、`eyebrow001`、`eyelashes01`、`short02`、`male_casualsuit06`、`shoes05` | 上述命令输出的 glTF 描述与材质 |
+| `skate/avatar0.bin` | 项目生成 | `tools/blender/make_character.py` | skate / avatar0 | MakeHuman Community | CC0-1.0 | 不适用，从已有官方素材包生成 | 与 `skate/avatar0.gltf` 同一组输入 | 上述命令输出的几何和骨架缓冲区，29,992 个三角面 |
 
 - 外部 CC0（ambientCG、Kenney 等）：填原始页面 URL、作者、下载日期、原始文件名与 SHA-256，并在
   `docs/THIRD_PARTY.md` 增加该来源一节。
