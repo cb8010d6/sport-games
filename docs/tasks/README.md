@@ -107,7 +107,7 @@
 | [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 已合并 | — | 素材文档 + 工具 |
 | [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 已合并 | — | 工具 |
 | [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 已合并 | — | 工具 |
-| [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 待领 | — | 工具（Blender） |
+| [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 已提 PR #154 | — | 工具（Blender） |
 | [58-05](58-05-rs-outfit.md) | `RSOutfit`：阵容路径、服装材质槽 | 待领 | 58-04 的目录约定 | 框架 |
 | [58-06](58-06-character-migration.md) | 滑板 / 滑雪 / 篮球改用共享阵容，删旧角色 | 待领 | 58-04、58-05、53-05 | 素材 + 项目 |
 | [58-07](58-07-outfits-court.md) | 乒乓 / 网球 / 沙排服装 | 待领 | 58-04 | 素材 |
