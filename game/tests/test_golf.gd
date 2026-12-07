@@ -8,6 +8,11 @@ var _checks := 0
 var _failures := 0
 
 
+class MirroredGolfController extends RSController:
+	func left_handed() -> bool:
+		return true
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if OS.get_environment("RS_TEST_MODE") != "1":
@@ -33,17 +38,24 @@ func _run() -> void:
 		print("RS_GOLF_INVALID_DELTA: %d checks, %d failures" % [_checks, _failures])
 		get_tree().quit(1)
 		return
-	RuleCases.run(_check)
-	_projection_checks()
+	var m2_only := OS.get_environment("RS_GOLF_M2_ONLY") == "1"
+	if not m2_only:
+		RuleCases.run(_check)
+		_projection_checks()
 	var connections := ControllerHub.button_pressed.get_connections().size()
 	var disconnect_connections := ControllerHub.controller_disconnected.get_connections().size()
 	var roster_connections := ControllerHub.roster_changed.get_connections().size()
+	var sample_connections := ControllerHub.samples_received.get_connections().size()
 	_game = (load("res://scenes/golf/golf_game.tscn") as PackedScene).instantiate() as RSGolfGame
 	_game.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_game)
 	Engine.max_fps = 0  # Fixed simulation delta without a monitor-dependent wall-time cap.
 	_check(_game.course.hole_count() == 3 and _game._maps().size() == 2, "two maps with three holes")
 	_check(_game.players.size() == _game.demo and _game.demo in [1, 2, 4], "requested demo slots")
+	if m2_only:
+		await _m2_checks()
+		await _finish(connections, disconnect_connections, roster_connections, sample_connections)
+		return
 	await _display_checks()
 	await _wait_phase(RSPartyGame.Phase.RESULTS, 30000)
 	_check(_game.phase == RSPartyGame.Phase.RESULTS and _game.hole_index == 2, "natural demo finishes all holes")
@@ -68,6 +80,10 @@ func _run() -> void:
 	for slot in range(1, 5):
 		_check(RSRecords.best("golf", _game.map_index, slot) == -1, "no personal best submitted")
 	await _lifecycle()
+	await _finish(connections, disconnect_connections, roster_connections, sample_connections)
+
+
+func _finish(connections: int, disconnect_connections: int, roster_connections: int, sample_connections: int) -> void:
 	var reference: WeakRef = weakref(_game)
 	for audio: AudioStreamPlayer in _game.find_children("*", "AudioStreamPlayer", true, false):
 		audio.stop()
@@ -80,6 +96,7 @@ func _run() -> void:
 	_check(ControllerHub.button_pressed.get_connections().size() == connections, "controller signal connections released")
 	_check(ControllerHub.controller_disconnected.get_connections().size() == disconnect_connections, "disconnect signal released")
 	_check(ControllerHub.roster_changed.get_connections().size() == roster_connections, "roster signal released")
+	_check(ControllerHub.samples_received.get_connections().size() == sample_connections, "gesture signal released")
 	# Fixed-fps test frames can outrun the real audio mixer even with the Dummy driver.
 	var drain_until := Time.get_ticks_msec() + 350
 	while Time.get_ticks_msec() < drain_until:
@@ -97,15 +114,144 @@ func _wait_phase(target: int, frames: int) -> void:
 	_check(false, "phase deadline")
 
 
+func _motion(p: RSPartyGame.Player, gyro: Vector3, count: int) -> void:
+	var t := p.c.sample_time
+	for i in count:
+		p.c.push_sample(t + (i + 1) * 0.005, Quaternion.IDENTITY, gyro, Vector3.ZERO, Vector3.ZERO)
+	_game._on_samples_received(p.c, count)
+	_game._advance_input(p, count * 0.005)
+
+
+func _queue_swing(p: RSPartyGame.Player, gyro: Vector3) -> void:
+	_game._player_button(p, RSController.BTN_B, true)
+	for batch in 4:
+		_motion(p, gyro, 10)
+	_game._player_button(p, RSController.BTN_B, false)
+	_motion(p, Vector3.ZERO, 16)
+
+
+func _mirrored_shot(left: bool) -> Vector3:
+	var c: RSController = MirroredGolfController.new() if left else RSController.new()
+	var swing := RSGolfSwing.new()
+	swing.begin(c, false)
+	var gyro := Vector3(8.0, -1.0 if left else 1.0, -0.1 if left else 0.1)
+	for i in 56:
+		c.push_sample((i + 1) * 0.005, Quaternion.IDENTITY, gyro if i < 40 else Vector3.ZERO,
+			Vector3.ZERO, Vector3.ZERO)
+		swing.feed(c, 1)
+		swing.advance(0.005)
+	swing.release(c)
+	return swing.output
+
+
+func _m2_checks() -> void:
+	_game._start_countdown()
+	var p: RSPartyGame.Player = _game.ordered()[0]
+	var state := p.data as RSGolfState
+	_check(_game._countdown_time() == 7.0 and _game.hole_tick == 0, "four-second flyover plus shared three-second countdown")
+	var shoulder := p.cam.global_position
+	_game._countdown_process(0.0)
+	_check(p.cam.global_position.distance_to(shoulder) > 1.0, "opening flyover starts away from the aim camera")
+	_game.open_pause()
+	var paused_camera := p.cam.global_transform
+	var paused_phase := _game.phase_time
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(p.cam.global_transform == paused_camera and _game.phase_time == paused_phase, "pause freezes the first flyover")
+	_game.ui.pause.close()
+	_game.phase = RSPartyGame.Phase.PLAY
+	p.fake = false
+	var old_club := state.club
+	_game._player_button(p, RSController.BTN_A, true)
+	_check(state.club != old_club, "full swing club selection")
+	_queue_swing(p, Vector3(-8.0, 0.0, 0.0))
+	_check(not state.requested and state.rules.stroke_count() == 0, "a backwards swing does not queue a stroke")
+	_game._player_button(p, RSController.BTN_B, true)
+	_motion(p, Vector3(8.0, 0.0, 0.0), 20)
+	_game._player_button(p, RSController.BTN_B, false)
+	_check(not state.armed and not state.requested, "a short B hold does not queue a stroke")
+	_motion(p, Vector3(8.0, 0.0, 0.0), 8)
+	_game._player_button(p, RSController.BTN_B, true)
+	_game._on_samples_received(p.c, 8)
+	_motion(p, Vector3.ZERO, 16)
+	_game._advance_input(p, 0.1)
+	_game._player_button(p, RSController.BTN_B, false)
+	_check(not state.requested, "samples from before B cannot become a swing")
+	_game._player_button(p, RSController.BTN_B, true)
+	_game._advance_input(p, RSGolfSwing.MAX_SILENCE + 0.01)
+	_check(not state.armed and not state.requested, "stale stream cancels the hold")
+	_game._player_button(p, RSController.BTN_B, true)
+	p.c.push_sample(p.c.sample_time - 0.1, Quaternion.IDENTITY, Vector3.RIGHT * 8.0, Vector3.ZERO, Vector3.ZERO)
+	_game._on_samples_received(p.c, 1)
+	_check(not state.armed, "a backwards hub clock cancels")
+	_game._player_button(p, RSController.BTN_B, true)
+	for batch in 4:
+		_motion(p, Vector3(8.0, 0.0, 0.0), 10)
+	_game._player_button(p, RSController.BTN_B, false)
+	_check(state.armed and not state.requested, "release can wait briefly for a fresh swing summary")
+	_game.open_pause()
+	_game._player_cancel_hold(p, RSController.BTN_B)
+	_game.ui.pause.close()
+	_motion(p, Vector3.ZERO, 16)
+	_check(not state.armed and not state.requested, "pause cancels a pending release")
+	_queue_swing(p, Vector3(8.0, 0.0, 0.0))
+	_check(state.requested and is_equal_approx(state.human_shot.x, 0.5), "200 Hz sample batches queue one half-power stroke")
+	_game._player_button(p, RSController.BTN_B, false)
+	_game._play_process(RSGolfGame.STEP)
+	_check(state.rules.stroke_count() == 1 and state.flying, "repeated release cannot score again")
+	var right := _mirrored_shot(false)
+	_check(right.x > 0.0 and right.is_equal_approx(_mirrored_shot(true)), "controller handedness yields equivalent mapped shots")
+	var putt := RSGolfSwing.map_shot(2.4, Vector3.RIGHT, 0.35, RSGolfSwing.MAX_TWIST, true)
+	_check(is_equal_approx(putt.x, 0.5) and putt.z == 0.0, "putt uses its own sensitivity and has no side spin")
+	for other: RSPartyGame.Player in _game.ordered():
+		other.fake = false
+	_game._play_process(float(RSGolfRules.HOLE_TICKS) * RSGolfGame.STEP)
+	_check(_game.card_elapsed == 0.0, "completed or capped players enter the scorecard")
+	for other: RSPartyGame.Player in _game.ordered():
+		_game._player_button(other, RSController.BTN_A, true)
+	_game._play_process(RSGolfGame.CARD_MINIMUM)
+	_check(_game.hole_index == 0, "scorecard cannot be skipped before two seconds")
+	for other: RSPartyGame.Player in _game.ordered():
+		_game._player_button(other, RSController.BTN_A, true)
+	_game._play_process(RSGolfGame.STEP)
+	_check(_game.hole_index == 1 and _game.intro_elapsed >= 0.0 and _game.hole_tick == 0, "all humans can confirm into the next flyover")
+	_game.open_pause()
+	var intro := _game.intro_elapsed
+	_game._play_process(1.0)
+	_check(_game.intro_elapsed == intro and _game.hole_tick == 0, "pause freezes the later flyover and the hole clock")
+	_game.ui.pause.close()
+	_game._play_process(RSGolfGame.NEXT_INTRO)
+	_check(_game.intro_elapsed < 0.0 and _game.hole_tick == 0, "flyover ends before the next hole timer starts")
+	# Skip directly to each deadline to exercise the presentation boundary without a full match.
+	for hole in [1, 2]:
+		_game.hole_tick = RSGolfRules.HOLE_TICKS - 1
+		for other: RSPartyGame.Player in _game.ordered():
+			(other.data as RSGolfState).rules.tick = _game.hole_tick
+		if hole == 2:
+			_prepare_contact(state, 1)
+		_game._play_process(RSGolfGame.STEP)
+		if hole == 1:
+			_game._play_process(RSGolfGame.CARD_SECONDS)
+			_game._play_process(RSGolfGame.NEXT_INTRO)
+	_check(_game.phase == RSPartyGame.Phase.RESULTS and state.motion.mode == RSGolfBall.Mode.HOLED
+		and _game.results_delay == RSGolfCamera.CUP_SECONDS and not _game.ui.results_panel.visible,
+		"final cup contact keeps its close-up before showing results")
+	_game.restart_round()
+	await _wait_phase(RSPartyGame.Phase.COUNTDOWN, 8)
+	_check(_game.intro_elapsed < 0.0 and _game.card_elapsed < 0.0 and _game.hole_index == 0
+		and _game.hole_tick == 0 and not state.armed and not state.requested, "restart resets presentation and input")
+
+
 func _lifecycle() -> void:
 	_game.restart_round()
 	await _wait_phase(RSPartyGame.Phase.PLAY, 400)
 	var p: RSPartyGame.Player = _game.ordered()[0]
 	var state := p.data as RSGolfState
 	_check(_game.hole_index == 0 and state.rules.score() == 0 and state.rules.summary()["holes"][2]["strokes"] == 0, "restart clears previous round")
-	var reach := state.reach_index
+	p.fake = false
+	var reach := state.club
 	_game._player_button(p, RSController.BTN_A, true)
-	_check(state.reach_index != reach, "A selects placeholder distance")
+	_check(state.club != reach, "A selects the next full-swing club")
 	_game._player_button(p, RSController.BTN_B, false)
 	_check(state.rules.stroke_count() == 0, "release without arming is ignored")
 	_game._player_button(p, RSController.BTN_B, true)
@@ -123,8 +269,7 @@ func _lifecycle() -> void:
 	_game.ui.pause.close()
 	_game._player_button(p, RSController.BTN_B, false)
 	_check(state.rules.stroke_count() == 0, "pause release cannot launch")
-	_game._player_button(p, RSController.BTN_B, true)
-	_game._player_button(p, RSController.BTN_B, false)
+	_queue_swing(p, Vector3(8.0, 0.0, 0.0))
 	_game._player_button(p, RSController.BTN_B, false)
 	_check(state.requested and state.rules.stroke_count() == 0, "release queues a command without advancing time")
 	_game._play_process(RSGolfGame.STEP)
@@ -246,8 +391,7 @@ func _disconnect_checks(p: RSPartyGame.Player) -> void:
 	for roster: bool in [false, true]:
 		_game._round_started(_game.ordered())
 		var state := p.data as RSGolfState
-		_game._player_button(p, RSController.BTN_B, true)
-		_game._player_button(p, RSController.BTN_B, false)
+		_queue_swing(p, Vector3(8.0, 0.0, 0.0))
 		_check(state.requested, "disconnect race starts with queued release")
 		p.c.connected = false
 		if roster:
@@ -257,8 +401,7 @@ func _disconnect_checks(p: RSPartyGame.Player) -> void:
 		p.c.connected = true  # Both Hub messages can precede the next simulation tick.
 		_game._play_process(RSGolfGame.STEP)
 		_check(state.rules.stroke_count() == 0 and not state.flying and not state.requested and not p.fake, "transient disconnect cancels queued release without takeover")
-		_game._player_button(p, RSController.BTN_B, true)
-		_game._player_button(p, RSController.BTN_B, false)
+		_queue_swing(p, Vector3(8.0, 0.0, 0.0))
 		_game._play_process(RSGolfGame.STEP)
 		_check(state.rules.stroke_count() == 1 and state.flying, "reconnected player requires a fresh release")
 	for other: RSPartyGame.Player in _game.players.values():
