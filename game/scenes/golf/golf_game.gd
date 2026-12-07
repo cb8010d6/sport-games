@@ -89,11 +89,7 @@ func _load_map(index: int) -> void:
 	_pars.clear()
 	for data: Dictionary in course.holes:
 		_pars.append(int(data["par"]))
-	hole_index = 0
-	hole_tick = 0
-	_accumulator = 0.0
-	_reset_presentation()
-	_configure_physics()
+	_prepare_first_hole()
 	_podium = RSPodium.new()
 	_world.add_child(_podium)
 	_podium.configure(PODIUM_STEPS, Vector2(1.24, 1.2), Vector3(2.9, 0.0, 0.2), 1.45, font, 0.08)
@@ -101,6 +97,14 @@ func _load_map(index: int) -> void:
 	for p: Player in players.values():
 		_state(p).reset(_pars, p.c.player)
 		_place(p)
+
+
+func _prepare_first_hole() -> void:
+	hole_index = 0
+	hole_tick = 0
+	_accumulator = 0.0
+	_reset_presentation()
+	_configure_physics()
 
 
 func _player_added(p: Player) -> void:
@@ -129,16 +133,12 @@ func _player_removed(p: Player) -> void:
 func _round_started(_ordered: Array) -> void:
 	if not benchmark_mode:
 		_audio.begin(str(course.map["ambience"]))
-	hole_index = 0
-	hole_tick = 0
-	_accumulator = 0.0
+	_prepare_first_hole()
 	_round_players = ordered()
-	_reset_presentation()
 	_reset_results()
 	_think_ticks = roundi(RSGolfBot.think_seconds(bot_error()) * RSGolfRules.HZ)
 	results_delay = 0.0
 	ui.results_on_right(false)
-	_configure_physics()
 	for p: Player in players.values():
 		_state(p).reset(_pars, p.c.player)
 		_state(p).bot.reset(20261207 + map_index * 701 + p.c.player * 997)
@@ -628,9 +628,12 @@ func _lobby_camera() -> void:
 func _to_lobby() -> void:
 	_audio.stop()
 	_reset_results()
+	_round_players.clear()
+	_prepare_first_hole()
 	_lobby_camera()
 	for p: Player in players.values():
-		_state(p).rig.set_layers(1 << p.c.player)
+		_state(p).reset(_pars, p.c.player)
+		_place(p)
 	super._to_lobby()
 
 

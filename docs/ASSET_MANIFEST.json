@@ -1534,6 +1534,15 @@
     "evidence": "game/assets/polyhaven/CREDITS.md"
   },
   {
+    "path": "game/assets/previews/golf.jpg",
+    "bytes": 182933,
+    "sha256": "1eea2ee51c1c33e9136af41272d09b88ff0bd7dd0484e2c6bb96997ad36c978f",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT AND CC0-1.0",
+    "evidence": "game/assets/previews/CREDITS.md"
+  },
+  {
     "path": "game/assets/sfx/applause.wav",
     "bytes": 1455344,
     "sha256": "ef65a1de5f8ea423ae1282e76cb1937e38419e5125698610aa9f7d11082c79da",
