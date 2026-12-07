@@ -47,8 +47,8 @@ const PREFABS := {
 	# beach: promenade and shore
 	"beach_lifebuoy": ["lifebuoy/lifebuoy_2k", []],
 	# arena: outdoor venue and courtside props
-	"arena_security_light": ["security_light/security_light_2k", []],
-	"arena_chainlink_fence": ["modular_chainlink_fence/modular_chainlink_fence_2k", ["modular_chainlink_fence_double"]],
+	"arena_security_light": ["security_light/security_light_alpha", []],
+	"arena_chainlink_fence": ["modular_chainlink_fence/modular_chainlink_fence_alpha", ["modular_chainlink_fence_double"]],
 	"arena_bench_wood": ["painted_wooden_bench/painted_wooden_bench_2k", []],
 	"arena_crate_02": ["plastic_crate_02/plastic_crate_02_2k", []],
 	# hall: indoor venues (bowling #25, table tennis, boxing)

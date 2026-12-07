@@ -1516,6 +1516,15 @@
     "evidence": "game/assets/polyhaven/CREDITS.md"
   },
   {
+    "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures_lod/modular_chainlink_fence_wire_diff_2k_rgba.png",
+    "bytes": 3857872,
+    "sha256": "9ec4fee5ac80ad46bdd247c45d1862813239db0ce9d6ef491a81221b749de865",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/polyhaven/CREDITS.md"
+  },
+  {
     "path": "game/assets/polyhaven/models/potted_plant_01/potted_plant_01_lod.bin",
     "bytes": 638132,
     "sha256": "7fe2f093f12d9ee5c66982c1c3a4ca5636435eabc76e284f4c1327e1117ade07",
@@ -1528,6 +1537,15 @@
     "path": "game/assets/polyhaven/models/potted_plant_01/textures_lod/potted_plant_01_leaves_diff_2k.png",
     "bytes": 3413480,
     "sha256": "1e40cf053b8a7a39e199a6f0c30521199dae8bc2a539cdc51cce1089eafb27aa",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "CC0-1.0",
+    "evidence": "game/assets/polyhaven/CREDITS.md"
+  },
+  {
+    "path": "game/assets/polyhaven/models/security_light/textures_lod/security_light_diff_2k_rgba.png",
+    "bytes": 5650345,
+    "sha256": "5d2ef6cafb5a71289a7ec5ab4d27d6fbd6e8929e1c5335adf842463467496e43",
     "materialized": true,
     "status": "documented-source",
     "license": "CC0-1.0",
