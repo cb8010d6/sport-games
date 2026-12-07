@@ -1,6 +1,8 @@
 """Blender (headless) script: build the golf game's players with MPFB2 (same pipeline as
 make_skaters.py / make_ballers.py) and export each as a rigged .glb for Godot.
 
+Superseded by make_character.py. Retained until the existing character assets migrate.
+
     set BLENDER_USER_RESOURCES=%CD%/tools/blender_user
     blender --background --python tools/blender/make_golfers.py -- out_dir [variant ...]
 

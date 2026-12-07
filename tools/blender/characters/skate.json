@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "sport": "skate",
+  "clothes": [
+    ["male_casualsuit06", "shoes05"],
+    ["female_casualsuit01", "shoes06"],
+    ["male_casualsuit05", "shoes02"],
+    ["female_sportsuit01", "shoes05"]
+  ],
+  "ops": [],
+  "materials": []
+}
