@@ -1,5 +1,6 @@
 """Offline tests for CC0 material classification and export planning."""
 
+import os
 import re
 import unittest
 from pathlib import Path, PureWindowsPath
@@ -90,11 +91,16 @@ class MaterialPlanTests(unittest.TestCase):
 
     def test_credits_row_matches_materials_template(self) -> None:
         credits = Path(__file__).resolve().parents[2] / "game/assets/shared/materials/CREDITS.md"
-        header = next(line for line in credits.read_text(encoding="utf-8").splitlines() if line.startswith("| 文件 |"))
         row = credits_row("acg_net004a/diff.png", "https://ambientcg.com/view?id=Net004A", "Net004A", "Artist",
                           "Net004A_1K-JPG.zip", "f" * 64, "blender --background")
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        self.assertEqual(len(cells), len(header.strip("|").split("|")))
+        self.assertEqual(len(cells), 9)
+        # The engine-runner sparse checkout deliberately omits the shared asset tree.
+        if credits.is_file() or os.environ.get("RS_SPARSE_ASSETS") != "1":
+            header = next(
+                line for line in credits.read_text(encoding="utf-8").splitlines() if line.startswith("| 文件 |")
+            )
+            self.assertEqual(len(cells), len(header.strip("|").split("|")))
         self.assertEqual(cells[0], "`acg_net004a/diff.png`")
         self.assertEqual(cells[5], "CC0-1.0")
         self.assertIn("YYYY-MM-DD", cells[6])
