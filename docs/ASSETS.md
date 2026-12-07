@@ -70,6 +70,10 @@ Powered by Poly Haven：<https://polyhaven.com>。使用自定义 User-Agent 标
 版本、脚本与参数。现有生成工具可以继续使用，普通玩家和一般代码贡献者无需安装这些工具。
 对外部下载文件的加工结果应另存为生成文件，记录加工方式，避免原站同步覆盖修改。
 
+新增 Poly Haven 素材用 `node tools/lock_polyhaven.mjs add --kind textures --res 2k <素材 ID…>`，也支持 `models`、`hdris` 和 `1k`、`4k`。
+加 `--dry-run` 只查 API 并预估字节数，加 `--purpose "用途"` 把用途记到锁定条目中。
+提交更新后的 `tools/assets.lock.json`、`game/assets/polyhaven/CREDITS.md` 和模型的 `.gltf`，按 `RS_LOCK_ADDED` 更新本文的锁定文件数和字节数。
+
 下载器验证：
 
 ```sh
@@ -99,8 +103,12 @@ game/assets/
   sfx/ music/ fonts/ previews/ decals/ models/   # 不变
 ```
 
-每个子目录都有 `CREDITS.md`（模板已建好）。现有 `characters/`、`golf/trees/` 在 #58 P1 / P2
-迁移，迁移 PR 只做 `git mv` + 路径与记录更新，不同时改内容。
+各类素材已有 `CREDITS.md` 模板。每个文件在最近的 `CREDITS.md` 表格里登记一行，第一列用反引号
+写相对于这份 CREDITS 的路径（例如 `acg_net004a/acg_net004a_diff_2k.png`），并填 `许可` 列。
+总索引里的文件数包含该类下各级子目录的成品，`CREDITS.md`、`.import` 和 `.uid` 不计入。
+
+共享人物的最终目录以 [58-04](tasks/58-04-character-generator.md) 合入时的约定为准。现有
+`characters/`、`golf/trees/` 的迁移另开 PR，只移动文件并更新路径和记录，先与 #26 负责人协调。
 
 ### 命名与代码入口
 
@@ -118,14 +126,15 @@ game/assets/
 
 | 类型 | 设置 |
 |---|---|
-| 颜色 / ARM 纹理 | `compress/mode=2`（VRAM），`mipmaps/generate=true`；ARM 不当 sRGB |
+| 颜色 / ARM 纹理 | `compress/mode=2`（VRAM），`mipmaps/generate=true`，采样启用各向异性过滤，ARM 不当 sRGB |
 | 法线 | `compress/mode=2`，`compress/normal_map=1`，OpenGL 方向（`nor_gl`） |
 | 人物纹理 | 同上，`process/size_limit=2048`；眼睛 / 睫毛 / 眉毛 ≤ 1K |
-| HDRI | 室外可见天空 4K；室内或只做反射 2K |
+| HDRI | 室外可见天空 4K，室内或只做反射 / 环境光用 2K，沿用现有 `hdr_compression` |
 | 模型 | `meshes/generate_lods=true`、`create_shadow_meshes=true`、`ensure_tangents=true`；不导入无用动画；纹理外部引用 |
 | 音频 | WAV 单声道（环境循环可立体声），裁掉首尾静音；循环 ≤ 1.6 MB，一次性 ≤ 300 KB |
 
-用 `python tools/texture_imports.py --check` 检查角色和共享纹理的导入设置。
+用 `python tools/texture_imports.py --check` 检查角色和共享纹理的导入设置。外部循环音效需在加工时
+处理循环接缝，`RSSfx` 播放导入的 WAV 时按整段循环。
 
 重复物体用 `RSProps` / MultiMesh、同一材质。三角面：主角器材 ≤ 5k（水上摩托 ≤ 15k），场边道具
 ≤ 10k，人物 LOD0 ≤ 30k，前排观众 ≤ 3k / 人；40 m 外的植被 / 观众 / 远景用 impostor；高面数
@@ -135,7 +144,7 @@ game/assets/
 
 | 项目 | 上限（高画质） |
 |---|---|
-| 场地材质 | ≤ 12 组 2K，≤ 2 组 4K 主表面 |
+| 场地材质 | ≤ 12 组 2K，≤ 2 组 4K 主表面（球场面、水面泡沫除外） |
 | HDRI | 每张地图 1 张；室外 4K / 室内 2K |
 | 人物 | 4 名选手 + ≤ 2 名 NPC；每人新增服装纹理 ≤ 2 × 2K |
 | 道具 / 器材 / 观众 / 特效 | 合计 ≤ 120 MB 显存 |
@@ -149,15 +158,23 @@ game/assets/
 
 | 来源 | 放哪 | 必须更新 |
 |---|---|---|
-| Poly Haven | `polyhaven/`（不进 Git） | 用同步工具生成 `tools/assets.lock.json` 条目（不手写哈希）；`polyhaven/CREDITS.md` 追加一行；本文的组数 / 文件数 / 字节数 |
-| 其他 CC0（ambientCG、Kenney、Freesound、OpenGameArt、MakeHuman 社区包） | 加工后进 `shared/...` 或 `sfx/` | 所在目录 `CREDITS.md` 逐文件写原始页面、资产 ID、作者、许可、下载日期、原始文件名与 SHA-256、加工步骤；重新生成 `docs/ASSET_MANIFEST.json`；`docs/THIRD_PARTY.md` 加该来源一节 |
-| 项目脚本生成（Blender 器材、人物、impostor） | `shared/...` | 脚本放 `tools/blender/`；CREDITS 写输入素材、Blender / MPFB 版本、命令与参数；全 CC0 输入记 `CC0-1.0`，含原创几何 / 着色器记 `MIT AND CC0-1.0` |
+| Poly Haven | `polyhaven/`（原始文件不进 Git） | 用 [58-02](tasks/58-02-polyhaven-lock-tool.md) 的 `tools/lock_polyhaven.mjs` 生成 `tools/assets.lock.json` 条目，`sync_assets.mjs` 按锁定条目下载和核对；在 `game/assets/polyhaven/CREDITS.md` 追加类型、ID、名称、作者和链接，并更新本文的组数 / 文件数 / 字节数 |
+| 其他 CC0（ambientCG、Kenney、Freesound、OpenGameArt、MakeHuman 社区包） | 加工后进 `shared/...` 或 `sfx/` | CREDITS 逐文件写原始页面、资产 ID / 标题、作者、`CC0-1.0`、下载日期、原始文件名与 SHA-256、加工脚本和参数；以对应 CREDITS 作为 `tools/asset_policy.json` 的来源证据；首次使用该来源时在 `docs/THIRD_PARTY.md` 增加官方许可页 |
+| 项目脚本生成（Blender 器材、人物、impostor） | `shared/...` | 脚本放 `tools/blender/`。CREDITS 写输入素材的逐项来源、Blender / MPFB 版本、命令和参数。全 CC0 输入记 `CC0-1.0`，含原创几何 / 着色器与 CC0 输入记 `MIT AND CC0-1.0`，纯项目原创记 `MIT` |
 | AI 生成 | 原则上不新增 | 确需使用时按 [来源声明](ASSET_PROVENANCE.md) 单独列出 |
 
-`tools/asset_policy.json` 把 `game/assets/shared/` 登记为 `CC0-1.0`。`MIT AND CC0-1.0` 的子目录要加
-一条更窄的前缀规则并放在它之前（先匹配的规则生效，`asset_sync.test.mjs` 会检查被遮住的规则）。
-ambientCG 只提供 ZIP，下载器不解压：少量材质手动下载、只留需要的贴图、改成 Poly Haven 命名后提交
-1K / 2K 成品。不使用 CC-BY / CC-BY-SA / “royalty free” / 来源不明的素材；真实商标去掉或换成虚构标志。
+`tools/asset_policy.json` 的 `documented` 以 `game/assets/shared/` 的总索引作为默认 CC0 证据。
+需要明确来源证据或使用 `MIT AND CC0-1.0` / `MIT` 的目录，添加更窄的前缀规则，放在默认规则之前。
+`asset_sync.test.mjs` 检查被遮住的规则。
+
+有二进制变化时运行 `node tools/publication_audit.mjs --write audit-output`，将输出的
+`audit-output/asset-manifest.json` 复制到 `docs/ASSET_MANIFEST.json`，并核对 `documented-source`
+状态和许可。没有二进制变化时无需重新生成。用 `python -m pytest -q tools/tests/test_shared_credits.py`
+检查逐文件登记、许可、20 MiB 单文件上限和总索引计数。
+
+ambientCG 原始 ZIP 用 [58-03](tasks/58-03-cc0-material-pack.md) 的 `tools/blender/pack_material.py` 打包，
+按 Poly Haven 命名提交需要的 1K / 2K 成品。不提交原始 ZIP。不使用 CC-BY / CC-BY-SA /
+“royalty free” / 来源不明的素材，真实商标去掉或换成虚构标志。
 
 ### 暂未使用的 Poly Haven 素材
 

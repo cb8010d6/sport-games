@@ -40,16 +40,23 @@
 - 文案：中文原文是 key，用 `tr()` / `RSLang.t()`；`game/i18n/en.json` 只追加，跑 `python tools/i18n_check.py`。
 - 共享且容易冲突的文件（`game/core/party_game.gd`、`game/core/party_ui.gd`、`game/core/tutorial.gd`、`game/tests/test_shell.gd`、`game/i18n/en.json`）只做小而集中的修改，不重排格式。`party_game.gd` 已超过 1000 行（SIZE 警告），新逻辑放进新文件，这个文件只加接线。
 
+## #60 乒乓球
+
+| 阶段 | 任务 | 状态 | 依赖 | 区域 |
+|---|---|---|---|---|
+| [T0](../TABLE_TENNIS_DESIGN.md) | 与 #139 对齐已批准设计、阶段依赖和验收 | 已合并 | #139 | 设计文档 |
+| [T1+T2](../TABLE_TENNIS_DESIGN.md) | 两人单打、规则与固定步长球路 | 已提 PR #153 | T0 | 乒乓球 |
+
 ## #39 框架：新项目共用玩法模块（F5–F10）
 
 概览、已合并内容和依赖图见 [39-00 概览](39-00-overview.md)。全部卡都改 `game/core/`，属于框架区。
 
 | 卡 | 内容 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
-| [39-01](39-01-teams-core.md) | 队伍纯逻辑 `RSTeams`、`Player.team`、按队排名 | 已提 PR #141 | — | 框架 |
-| [39-02](39-02-teams-fill.md) | 电脑补位（人数不够时补满两队） | 已提 PR #142 | 39-01 | 框架 |
-| [39-03](39-03-teams-views.md) | 参赛者与视口分离、按队分屏、端线朝向 | 已提 PR #144 | 39-01 | 框架 |
-| [39-04](39-04-teams-results.md) | 成绩页、OLED、派对积分、领奖台按队显示 | 已提 PR #146 | 39-01 | 框架 |
+| [39-01](39-01-teams-core.md) | 队伍纯逻辑 `RSTeams`、`Player.team`、按队排名 | 已合并 | — | 框架 |
+| [39-02](39-02-teams-fill.md) | 电脑补位（人数不够时补满两队） | 已合并 | 39-01 | 框架 |
+| [39-03](39-03-teams-views.md) | 参赛者与视口分离、按队分屏、端线朝向 | 已合并 | 39-01 | 框架 |
+| [39-04](39-04-teams-results.md) | 成绩页、OLED、派对积分、领奖台按队显示 | 已合并 | 39-01 | 框架 |
 | [39-05](39-05-ball-flight.md) | `RSBallFlight` 飞行、受力与碰撞 | 已合并 | — | 框架 |
 | [39-06](39-06-ball-hit-predict.md) | 击球响应、落点预测、瞄准 | 已合并 | 39-05 | 框架 |
 | [39-07](39-07-swing-peak.md) | `RSSwingDetector` 峰值候选、`reset()`、新鲜度 | 已合并 | — | 框架 |
@@ -97,9 +104,9 @@
 
 | 卡 | 内容 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
-| [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 待领 | — | 素材文档 + 工具 |
-| [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 待领 | — | 工具 |
-| [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 待领 | — | 工具 |
+| [58-01](58-01-assets-spec-review.md) | 复核 ASSETS.md；每个共享文件都有 CREDITS 行的自动检查 | 已合并 | — | 素材文档 + 工具 |
+| [58-02](58-02-polyhaven-lock-tool.md) | Poly Haven 锁定条目生成工具 | 已合并 | — | 工具 |
+| [58-03](58-03-cc0-material-pack.md) | ambientCG 等 CC0 材质 ZIP → Poly Haven 命名的打包脚本 | 已合并 | — | 工具 |
 | [58-04](58-04-character-generator.md) | 统一人物生成脚本 + 阵容 / 服装配置 | 待领 | — | 工具（Blender） |
 | [58-05](58-05-rs-outfit.md) | `RSOutfit`：阵容路径、服装材质槽 | 待领 | 58-04 的目录约定 | 框架 |
 | [58-06](58-06-character-migration.md) | 滑板 / 滑雪 / 篮球改用共享阵容，删旧角色 | 待领 | 58-04、58-05、53-05 | 素材 + 项目 |
@@ -133,4 +140,5 @@
 
 | 阶段 | 任务 | 状态 | 依赖 | 区域 |
 |---|---|---|---|---|
+| [M2](../GOLF_DESIGN.md) | G4–G6 挥杆、镜头、HUD 和记分卡 | 已合并 | M1 | 高尔夫 |
 | [M4](../GOLF_DESIGN.md) | G10–G12 音效、菜单接入与发布收尾 | 已提 PR #149 | M3 | 高尔夫 |
