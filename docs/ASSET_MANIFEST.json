@@ -1654,6 +1654,42 @@
     "basis": "maintainer-declaration"
   },
   {
+    "path": "game/assets/sfx/golf_cup.wav",
+    "bytes": 43262,
+    "sha256": "2d635ce964808efebe349760fd3c5de4c7d15e0cd4e29b443c0624c22ed4494b",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT",
+    "evidence": "game/assets/sfx/CREDITS.md"
+  },
+  {
+    "path": "game/assets/sfx/golf_hit.wav",
+    "bytes": 26504,
+    "sha256": "b6b34afc4eef71647f9a16d2ec1280b0ae8c8907e2f03e0f2c84e91b139e0f40",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT",
+    "evidence": "game/assets/sfx/CREDITS.md"
+  },
+  {
+    "path": "game/assets/sfx/golf_putt.wav",
+    "bytes": 11510,
+    "sha256": "a4a8df97ac7eada458f7c4075760c22668bfade60e06638f933d6adcbd7ff09b",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT",
+    "evidence": "game/assets/sfx/CREDITS.md"
+  },
+  {
+    "path": "game/assets/sfx/golf_splash.wav",
+    "bytes": 56492,
+    "sha256": "8433e5076cd4e6198c9c1b3a6684c7f93f461590130b7067e802f2c2d8e87a73",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT",
+    "evidence": "game/assets/sfx/CREDITS.md"
+  },
+  {
     "path": "game/assets/sfx/land_0.wav",
     "bytes": 46614,
     "sha256": "7da241e2c695532982efc8842a30e9b1bee74058718e9ddb94b1774a3202a6b9",
@@ -1682,6 +1718,24 @@
     "license": "MIT",
     "evidence": "docs/ASSET_PROVENANCE.md#maintainer-declared-ai-originals",
     "basis": "maintainer-declaration"
+  },
+  {
+    "path": "game/assets/sfx/links_amb.wav",
+    "bytes": 705644,
+    "sha256": "71fe1956b072dfe06b80dbf181c52970f23fb51fbfbfd852e2520005e45f13c1",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT",
+    "evidence": "game/assets/sfx/CREDITS.md"
+  },
+  {
+    "path": "game/assets/sfx/park_amb.wav",
+    "bytes": 793844,
+    "sha256": "811fbbea57cfddd0d2be608db09568ad3bf266b060de6a247745b06930c0486c",
+    "materialized": true,
+    "status": "documented-source",
+    "license": "MIT",
+    "evidence": "game/assets/sfx/CREDITS.md"
   },
   {
     "path": "game/assets/sfx/pole_0.wav",
