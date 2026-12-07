@@ -69,6 +69,10 @@ Powered by Poly Haven：<https://polyhaven.com>。使用自定义 User-Agent 标
 版本、脚本与参数。现有生成工具可以继续使用，普通玩家和一般代码贡献者无需安装这些工具。
 对外部下载文件的加工结果应另存为生成文件，记录加工方式，避免原站同步覆盖修改。
 
+新增 Poly Haven 素材用 `node tools/lock_polyhaven.mjs add --kind textures --res 2k <素材 ID…>`，也支持 `models`、`hdris` 和 `1k`、`4k`。
+加 `--dry-run` 只查 API 并预估字节数，加 `--purpose "用途"` 把用途记到锁定条目中。
+提交更新后的 `tools/assets.lock.json`、`game/assets/polyhaven/CREDITS.md` 和模型的 `.gltf`，按 `RS_LOCK_ADDED` 更新本文的锁定文件数和字节数。
+
 下载器验证：
 
 ```sh
