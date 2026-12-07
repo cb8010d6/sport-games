@@ -1,10 +1,10 @@
 class_name RSTableTennisCourt
 extends Node3D
-## Placeholder world for the two singles layouts. Table dimensions match the flight model in metres.
+## Placeholder world for two maps. Table dimensions match the flight model in metres.
 
 const MAPS := [
-	{"name": "俱乐部训练馆", "en": "Club Training Hall", "desc": "室内单打训练场"},
-	{"name": "比赛场馆", "en": "Competition Arena", "desc": "室内单打比赛场"},
+	{"name": "俱乐部训练馆", "en": "Club Training Hall", "desc": "室内乒乓球训练场"},
+	{"name": "比赛场馆", "en": "Competition Arena", "desc": "室内乒乓球比赛场"},
 ]
 
 const NET_THICKNESS := 0.015 ## m of rendered mesh
@@ -41,9 +41,9 @@ func build(index: int) -> void:
 		Vector3(0.0, top + net_height * 0.5, 0.0), net)
 	_box(Vector3(RSBallFlight.TABLE_NET_HALF * 2.0, 0.012, NET_THICKNESS),
 		Vector3(0.0, top + net_height - 0.006, 0.0), white)
-	for side in 2:
+	for player in 4:
 		var paddle := Node3D.new()
-		paddle.position = Vector3(0.0, RACKET_HEIGHT, STANCE_DEPTH * RSTableTennisMatch.side_sign(side))
+		paddle.position = Vector3(0.0, RACKET_HEIGHT, STANCE_DEPTH * RSTableTennisMatch.side_sign(player))
 		add_child(paddle)
 		var blade := CylinderMesh.new()
 		blade.top_radius = 0.082
@@ -53,7 +53,7 @@ func build(index: int) -> void:
 		var model := MeshInstance3D.new()
 		model.mesh = blade
 		model.rotation.x = PI * 0.5
-		model.material_override = _material(Color("#c74947") if side == 0 else Color("#55a9e8"))
+		model.material_override = _material(RSTeams.color(RSTableTennisRules.side_of(player)))
 		paddle.add_child(model)
 		_rackets.append(paddle)
 	var sphere := SphereMesh.new()
@@ -83,9 +83,12 @@ func build(index: int) -> void:
 
 func sync(match_state: RSTableTennisMatch) -> void:
 	ball.position = match_state.render_ball()
-	for side in _rackets.size():
-		_rackets[side].position.x = match_state.runners[side]
-		_rackets[side].rotation.z = 0.20 * RSTableTennisMatch.side_sign(side) if match_state.can_receive(side) else 0.0
+	for player in _rackets.size():
+		var paddle := _rackets[player]
+		paddle.visible = player < match_state.runners.size()
+		if paddle.visible:
+			paddle.position.x = match_state.runners[player]
+			paddle.rotation.z = 0.20 * RSTableTennisMatch.side_sign(player) if match_state.can_receive(player) else 0.0
 
 
 static func _material(color: Color) -> StandardMaterial3D:

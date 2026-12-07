@@ -1,4 +1,4 @@
-"""Run table-tennis rules, motion, fixed-step and two-map demos in isolated headless Godot."""
+"""Run table-tennis rules, motion, doubles and two-map demos in isolated headless Godot."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ def main() -> None:
     command = [godot, "--headless", "--fixed-fps", "60", "--path", str(ROOT / "game")]
     suites = (
         ("test_table_tennis_rules", None, "RS_TABLE_TENNIS_RULES_TESTS"),
+        ("test_table_tennis_doubles", None, "RS_TABLE_TENNIS_DOUBLES_TESTS"),
         ("test_table_tennis", 2, "RS_TABLE_TENNIS_TESTS"),
         ("test_table_tennis", 4, "RS_TABLE_TENNIS_TESTS"),
     )
@@ -31,18 +32,22 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory(prefix="rs-table-tennis-") as directory:
         for map_index in range(2):
-            report_file = Path(directory) / f"demo-{map_index}.json"
-            checked_run([
-                *command,
-                "res://scenes/table_tennis/table_tennis_game.tscn",
-                "--",
-                "--demo=2",
-                f"--map={map_index}",
-                f"--smoke-report={report_file}",
-            ], timeout=60)
-            result = json.loads(report_file.read_text(encoding="utf-8"))
-            validate_result(result, "table_tennis", map_index, 2)
-            print(f"Map {map_index + 1}: demo 2 reached RESULTS", flush=True)
+            for players in (2, 4):
+                report_file = Path(directory) / f"demo-{map_index}-{players}.json"
+                checked_run([
+                    *command,
+                    "res://scenes/table_tennis/table_tennis_game.tscn",
+                    "--",
+                    f"--demo={players}",
+                    f"--map={map_index}",
+                    f"--smoke-report={report_file}",
+                ], timeout=60)
+                result = json.loads(report_file.read_text(encoding="utf-8"))
+                validate_result(result, "table_tennis", map_index, players)
+                scores = {row["slot"]: row["score"] for row in result["players"]}
+                if players == 4 and (scores[1] != scores[3] or scores[2] != scores[4]):
+                    raise RuntimeError(f"Doubles score differs within a team on map {map_index}")
+                print(f"Map {map_index + 1}: demo {players} reached RESULTS", flush=True)
 
 
 if __name__ == "__main__":
