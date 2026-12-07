@@ -29,6 +29,7 @@ var _round_players: Array = []
 var _accumulator := 0.0
 var physics_world: RSGolfWorld
 var _aim_support := RSGolfWorldHit.new()
+var _audio := RSGolfAudio.new()
 
 
 func _game_name() -> String:
@@ -56,6 +57,7 @@ func _map_info(_i: int) -> String:
 
 
 func _setup_world() -> void:
+	add_child(_audio)
 	lobby_cam.far = 1800.0
 	ControllerHub.controller_disconnected.connect(_on_controller_disconnected)
 	ControllerHub.roster_changed.connect(_cancel_disconnected_inputs)
@@ -63,6 +65,7 @@ func _setup_world() -> void:
 
 
 func _load_map(index: int) -> void:
+	_audio.stop()
 	if is_instance_valid(_world):
 		remove_child(_world)
 		_world.queue_free()
@@ -106,6 +109,8 @@ func _player_removed(p: Player) -> void:
 
 
 func _round_started(_ordered: Array) -> void:
+	if not benchmark_mode:
+		_audio.begin(str(course.map["ambience"]))
 	hole_index = 0
 	hole_tick = 0
 	_accumulator = 0.0
@@ -233,7 +238,13 @@ func _play_tick() -> void:
 				state.request(hole_tick)
 		if state.requested:
 			_shoot(p)
+		var motion_before := state.motion.mode
 		state.advance_tick(next_tick)
+		if not benchmark_mode:
+			if not state.events.is_empty() and state.events[0].kind == RSGolfRules.Outcome.WATER:
+				_audio.splash()
+			elif motion_before == RSGolfBall.Mode.FLIGHT and state.motion.mode == RSGolfBall.Mode.ROLL:
+				_audio.land()
 		state.rules.resolve_tick(next_tick, state.events)
 		state.after_tick()
 		if not was_ready and state.rules.ready():
@@ -389,6 +400,8 @@ func _shoot(p: Player) -> void:
 		push_error("RSGolfGame: shot target has no terrain support")
 		return
 	if state.launch(target):
+		if not benchmark_mode:
+			_audio.shot(state.motion.mode == RSGolfBall.Mode.ROLL)
 		_send_status(p)
 
 
@@ -464,6 +477,8 @@ func _result_detail(p: Player) -> String:
 func _hole_popup(p: Player) -> void:
 	var state := _state(p)
 	var relative := state.rules.stroke_count() - _pars[hole_index]
+	if not benchmark_mode:
+		_audio.cup(relative < 0)
 	if state.rules.stroke_count() == 1:
 		p.popup(tr("一杆进洞！"), RSUi.ACCENT)
 	elif relative == -1:
@@ -481,9 +496,20 @@ func _collect_scorecard() -> void:
 		_scorecard.append(entry)
 
 
+func _to_lobby() -> void:
+	_audio.stop()
+	super._to_lobby()
+
+
+func go_menu() -> void:
+	_audio.stop()
+	super.go_menu()
+
+
 func finish_round() -> void:
 	if _result_committed:
 		return
+	_audio.stop()
 	_collect_scorecard()
 	ui.results_on_right(true)
 	super.finish_round()
