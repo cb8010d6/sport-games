@@ -139,9 +139,12 @@ static func fillers(game: RSPartyGame) -> Array:
 static func lineup(game: RSPartyGame) -> Array:
 	## Assignment order: people (not fake) by player number, then computer players by number.
 	var list := game.ordered()
-	list.sort_custom(func(a: RSPartyGame.Player, b: RSPartyGame.Player) -> bool:
-		return not a.fake if a.fake != b.fake else a.c.player < b.c.player)
+	list.sort_custom(_lineup_order)
 	return list
+
+
+static func _lineup_order(a: RSPartyGame.Player, b: RSPartyGame.Player) -> bool:
+	return not a.fake if a.fake != b.fake else a.c.player < b.c.player
 
 
 static func members(game: RSPartyGame, team: int) -> Array:
@@ -253,3 +256,69 @@ static func places(game: RSPartyGame, list: Array) -> PackedInt32Array:
 	for p: RSPartyGame.Player in list:
 		result.append(int(place_of.get(p, list.size())))
 	return result
+
+
+# ---------------------------------------------------------------------------- text ----
+
+static func result_lines(game: RSPartyGame, list: Array, places: PackedInt32Array) -> PackedStringArray:
+	## The results text by side, for `list` / `places` from finish_round(): per side a header
+	## (place in its medal colour, side name in the side colour, side score), then one line per
+	## member (player number in the player colour, name, the game's _result_detail()).
+	var lines := PackedStringArray()
+	var shown: Array = []
+	for i in list.size():
+		var first: RSPartyGame.Player = list[i]
+		if first.team in shown:
+			continue
+		var place := places[i]
+		var medal: Color = RSPodium.TRIMS[place - 1] if place <= RSPodium.TRIMS.size() else RSUi.TEXT_MUTED
+		var side: Array = [first] if first.team < 0 else list.filter(func(p: RSPartyGame.Player) -> bool: return p.team == first.team)
+		if first.team >= 0:
+			shown.append(first.team)
+		var label := team_name(first.team) if first.team >= 0 else "P%d" % first.c.player
+		var score := team_score(game, first.team) if first.team >= 0 else first.score
+		var tint := color(first.team) if first.team >= 0 else game.color_of(first)
+		lines.append(RSLang.t("[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]%s[/color]  %d 分[/font_size]") % [
+			medal.to_html(false), place, tint.to_html(false), label, score])
+		for p: RSPartyGame.Player in side:
+			var detail := game._result_detail(p)
+			lines.append("[color=#%s]P%d[/color]  [color=#%s]%s[/color]" % [game.color_of(p).to_html(false), p.c.player,
+				RSUi.TEXT_MUTED.to_html(false), RSProfiles.bbcode(game.name_of(p)) + ("" if detail.is_empty() else " · " + detail)])
+	return lines
+
+
+static func lobby_line(game: RSPartyGame) -> String:
+	## The lobby's pairing preview, e.g. "红队：P1、P3　蓝队：P2、电脑": the sides begin_round()
+	## would make now with the default assign() rule, fillers included. Pure: no Player changes,
+	## no fillers added. "" without sides or participants.
+	if not teamed(game) or game.players.is_empty():
+		return ""
+	var size := side_size(game, game.players.size())
+	var list: Array = []
+	for p: RSPartyGame.Player in game.ordered():
+		var copy := RSPartyGame.Player.new()
+		copy.c = p.c
+		copy.fake = p.fake
+		list.append(copy)
+	for slot in range(1, 5):
+		if list.size() >= 2 * size:
+			break
+		if list.any(func(p: RSPartyGame.Player) -> bool: return p.c.player == slot):
+			continue
+		var bot := RSPartyGame.Player.new()
+		bot.c = RSController.new()
+		bot.c.player = slot
+		bot.fake = true
+		bot.filler = true
+		list.append(bot)
+	list.sort_custom(_lineup_order)
+	assign(list, size)
+	var names: Array = [[], []]   # Arrays, not PackedStringArrays: those copy on index
+	list.sort_custom(func(a: RSPartyGame.Player, b: RSPartyGame.Player) -> bool: return a.c.player < b.c.player)
+	for p: RSPartyGame.Player in list:
+		var tint := BOT_COLOR if p.filler else game.color_of(p)
+		(names[clampi(p.team, 0, 1)] as Array).append("[color=#%s]%s[/color]" % [
+			tint.to_html(false), RSLang.t("电脑") if p.filler else "P%d" % p.c.player])
+	var sep := RSLang.t("、")
+	return RSLang.t("红队：%s　蓝队：%s") % [sep.join(PackedStringArray(names[0])), sep.join(PackedStringArray(names[1]))]
+

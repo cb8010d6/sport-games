@@ -491,5 +491,9 @@
  "像挥拍一样快速挥动手柄（正手或反手都可以）": "Swing the controller quickly like a racket (forehand or backhand)",
  "红队": "Red",
  "蓝队": "Blue",
- "电脑": "CPU"
+ "电脑": "CPU",
+ "、": ", ",
+ "红队：%s　蓝队：%s": "Red: %s   Blue: %s",
+ "P%d 新纪录！": "P%d new personal best!",
+ "[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]%s[/color]  %d 分[/font_size]": "[font_size=30][color=#%s]#%d[/color]  [color=#%s]%s[/color]  %d pts[/font_size]"
 }

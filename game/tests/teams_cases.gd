@@ -6,12 +6,16 @@ extends RefCounted
 class TeamGame extends RSPartyGame:
 	var mode := RSTeams.Mode.INDIVIDUAL
 	var id := "skate"   ## a catalog id, so RSTournament.record() accepts the round
+	var oled := {}      ## player number -> the last controller screen sent (people and bots)
 
 	func _team_mode() -> int:
 		return mode
 
 	func game_id() -> String:
 		return id
+
+	func send_ui(p: Player, screen: Dictionary) -> void:
+		oled[p.c.player] = screen
 
 	func _ready() -> void:
 		## Only the frame's views, panels and music: no world, hub signals, bots or lobby.
@@ -106,6 +110,7 @@ static func run(check: Callable) -> void:
 	_teams_cases(check)
 	_fill_cases(check)
 	_view_cases(check)
+	_result_cases(check)
 
 
 static func _individual_cases(check: Callable) -> void:
@@ -289,3 +294,70 @@ static func _view_cases(check: Callable) -> void:
 	RSTeams.begin_round(game)
 	check.call(_cells(game) == [[1, 0, 0], [2, 1, 0], [3, 0, 1], [4, 1, 1]], "individual demo: quarters in player order")
 	_drop(game)
+
+
+static func _results_source(game: TeamGame) -> String:
+	return str(game.ui._results_text.get_meta("rs_text_source", ""))
+
+
+static func _header(place: int, team: int, score: int) -> String:
+	var medal: Color = RSPodium.TRIMS[place - 1]
+	return RSLang.t("[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]%s[/color]  %d 分[/font_size]") % [
+		medal.to_html(false), place, RSTeams.color(team).to_html(false), RSTeams.team_name(team), score]
+
+
+static func _result_cases(check: Callable) -> void:
+	# Individual results: the text is exactly what finish_round() wrote before #39.
+	var game := _live(RSTeams.Mode.INDIVIDUAL, [[1, false], [2, false], [3, true]])
+	var scores := {1: 30, 2: 30, 3: 10}
+	for p: RSPartyGame.Player in game.players.values():
+		p.score = scores[p.c.player]
+	game.finish_round()
+	var old := PackedStringArray()
+	var places := [1, 1, 3]
+	var list := game.ranked_players()
+	for i in list.size():
+		var p: RSPartyGame.Player = list[i]
+		var medal: Color = RSPodium.TRIMS[places[i] - 1]
+		old.append(RSLang.t("[font_size=30][color=#%s]第 %d 名[/color]  [color=#%s]P%d[/color]  %d 分[/font_size]\n[color=#%s]%s[/color]") % [
+			medal.to_html(false), places[i], game.color_of(p).to_html(false), p.c.player, p.score,
+			RSUi.TEXT_MUTED.to_html(false), RSProfiles.bbcode(game.name_of(p)) + " · " + game._result_detail(p)])
+	check.call(_results_source(game) == "\n".join(old), "individual results text unchanged")
+	check.call(game.oled[1]["main"] == "#1" and game.oled[1]["sub"] == "30 PTS" and game.oled[3]["main"] == "#3", "individual OLED unchanged")
+	check.call(RSTeams.lobby_line(game) == "", "individual lobby has no pairing line")
+	_drop(game)
+	# 2v2: one block per side, members under it; OLED shows the side's place and score.
+	game = _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [3, false], [4, false]])
+	RSTeams.begin_round(game)
+	scores = {1: 5, 2: 20, 3: 7, 4: 1}
+	for p: RSPartyGame.Player in game.players.values():
+		p.score = scores[p.c.player]
+	list = game.ranked_players()
+	var lines := RSTeams.result_lines(game, list, RSTeams.places(game, list))
+	check.call(lines.size() == 6 and lines[0] == _header(1, 1, 21) and lines[3] == _header(2, 0, 12), "2v2 results: blue first with 21, red second with 12")
+	check.call(lines[1].contains("P2") and lines[2].contains("P4") and lines[4].contains("P3") and lines[5].contains("P1"), "members listed under their side")
+	game.finish_round()
+	check.call(_results_source(game).begins_with("\n".join(lines)), "finish_round shows the side blocks")
+	check.call(game.oled[2]["main"] == "#1" and game.oled[2]["sub"] == "21 PTS" and game.oled[1]["main"] == "#2" and game.oled[1]["sub"] == "12 PTS",
+		"2v2 OLED: side place and side score")
+	_drop(game)
+	game = _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [3, false], [4, false]])
+	RSTeams.begin_round(game)
+	for p: RSPartyGame.Player in game.players.values():
+		p.score = 4
+	list = game.ranked_players()
+	lines = RSTeams.result_lines(game, list, RSTeams.places(game, list))
+	check.call(lines[0] == _header(1, 0, 8) and lines[3] == _header(1, 1, 8), "tied sides are both first")
+	_drop(game)
+	# Lobby preview: pure, fillers included, no Player touched.
+	game = _live(RSTeams.Mode.TEAMS, [[1, false], [2, false], [3, false]])
+	var line := RSTeams.lobby_line(game)
+	var cpu := RSLang.t("电脑")
+	check.call(line.count(cpu) == 1 and line.find("P3") < line.find("P2") and line.find(cpu) > line.find("P2"),
+		"lobby preview: P1 / P3 red, P2 and one computer blue")
+	check.call(game.players.size() == 3 and _teams(game) == [-1, -1, -1], "lobby preview changes no player")
+	_drop(game)
+	game = _live(RSTeams.Mode.TEAMS, [])
+	check.call(RSTeams.lobby_line(game) == "", "empty lobby has no pairing line")
+	_drop(game)
+
