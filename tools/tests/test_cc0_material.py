@@ -2,7 +2,7 @@
 
 import re
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from tools.cc0_material import ARM_CHANNELS, NAME_RE, RES_PX, classify, credits_row, plan
 
@@ -54,7 +54,7 @@ class MaterialPlanTests(unittest.TestCase):
     def test_unsafe_ignored_members_are_rejected_before_processing(self) -> None:
         for member in [
             "../preview.png", "nested/../data.txt", "/absolute.jpg", "D:" + "/absolute.jpg",
-            "D:drive-relative.txt", r"\\server\share.bmp", "invalid\0.png",
+            "X:drive-relative.txt", str(PureWindowsPath("//example.invalid/shared/fixture.bmp")), "invalid\0.png",
         ]:
             with self.subTest(member=member), self.assertRaisesRegex(ValueError, "Unsafe ZIP member"):
                 classify([*FOAM002_MEMBERS, member])
