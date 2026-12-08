@@ -55,6 +55,7 @@ func _run() -> void:
 	_check(_game.players.size() == _game.demo and _game.demo in [1, 2, 4], "requested demo slots")
 	_launch_configuration_checks()
 	if m2_only:
+		_feedback_math()
 		await _m2_checks()
 		await _finish(connections, disconnect_connections, roster_connections, sample_connections)
 		return
@@ -248,10 +249,12 @@ func _m2_checks() -> void:
 	_check(state.club != old_club, "full swing club selection")
 	_queue_swing(p, Vector3(-8.0, 0.0, 0.0))
 	_check(not state.requested and state.rules.stroke_count() == 0, "a backwards swing does not queue a stroke")
+	_check(state.notice == RSGolfHud.failure_text(RSGolfSwing.Failure.EARLY_RELEASE), "release after only the backswing names the reason")
 	_game._player_button(p, RSController.BTN_B, true)
 	_motion(p, Vector3(8.0, 0.0, 0.0), 20)
 	_game._player_button(p, RSController.BTN_B, false)
 	_check(not state.armed and not state.requested, "a short B hold does not queue a stroke")
+	_check(state.notice == RSGolfHud.failure_text(RSGolfSwing.Failure.SHORT_HOLD), "short hold reports a retry hint")
 	_motion(p, Vector3(8.0, 0.0, 0.0), 8)
 	_game._player_button(p, RSController.BTN_B, true)
 	_game._on_samples_received(p.c, 8)
@@ -259,9 +262,11 @@ func _m2_checks() -> void:
 	_game._advance_input(p, 0.1)
 	_game._player_button(p, RSController.BTN_B, false)
 	_check(not state.requested, "samples from before B cannot become a swing")
+	_check(state.notice == RSGolfHud.failure_text(RSGolfSwing.Failure.NO_SWING), "motionless hold names the reason")
 	_game._player_button(p, RSController.BTN_B, true)
 	_game._advance_input(p, RSGolfSwing.MAX_SILENCE + 0.01)
 	_check(not state.armed and not state.requested, "stale stream cancels the hold")
+	_check(state.notice == RSGolfHud.failure_text(RSGolfSwing.Failure.STALE), "stale stream reports a distinct reason")
 	_game._player_button(p, RSController.BTN_B, true)
 	p.c.push_sample(p.c.sample_time - 0.1, Quaternion.IDENTITY, Vector3.RIGHT * 8.0, Vector3.ZERO, Vector3.ZERO)
 	_game._on_samples_received(p.c, 1)
@@ -276,15 +281,18 @@ func _m2_checks() -> void:
 	_game.ui.pause.close()
 	_motion(p, Vector3.ZERO, 16)
 	_check(not state.armed and not state.requested, "pause cancels a pending release")
+	_control_feedback(p, state)
 	_queue_swing(p, Vector3(8.0, 0.0, 0.0))
-	_check(state.requested and is_equal_approx(state.human_shot.x, 0.5), "200 Hz sample batches queue one half-power stroke")
+	_check(state.requested and is_equal_approx(state.human_shot.x, RSGolfSwing.power_for(8.0, false)),
+		"200 Hz sample batches queue one calibrated stroke")
 	_game._player_button(p, RSController.BTN_B, false)
 	_game._play_process(RSGolfGame.STEP)
 	_check(state.rules.stroke_count() == 1 and state.flying, "repeated release cannot score again")
 	var right := _mirrored_shot(false)
 	_check(right.x > 0.0 and right.is_equal_approx(_mirrored_shot(true)), "controller handedness yields equivalent mapped shots")
 	var putt := RSGolfSwing.map_shot(2.4, Vector3.RIGHT, 0.35, RSGolfSwing.MAX_TWIST, true)
-	_check(is_equal_approx(putt.x, 0.5) and putt.z == 0.0, "putt uses its own sensitivity and has no side spin")
+	_check(is_equal_approx(putt.x, RSGolfSwing.power_for(2.4, true)) and putt.z == 0.0,
+		"putt uses its own sensitivity and has no side spin")
 	for other: RSPartyGame.Player in _game.ordered():
 		other.fake = false
 	_game._play_process(float(RSGolfRules.HOLE_TICKS) * RSGolfGame.STEP)
@@ -322,6 +330,113 @@ func _m2_checks() -> void:
 	await _wait_phase(RSPartyGame.Phase.COUNTDOWN, 8)
 	_check(_game.intro_elapsed < 0.0 and _game.card_elapsed < 0.0 and _game.hole_index == 0
 		and _game.hole_tick == 0 and not state.armed and not state.requested, "restart resets presentation and input")
+
+
+func _control_feedback(p: RSPartyGame.Player, state: RSGolfState) -> void:
+	_game._player_recentered(p)
+	var heading := state.heading
+	for i in 10:
+		_orientation(p, Quaternion(Vector3.BACK, deg_to_rad(3.0)))
+		_game._advance_input(p, 0.016)
+	_check(state.heading == heading, "repeated slight tremor is inside the captured aim deadzone")
+	for i in 20:
+		_orientation(p, Quaternion(Vector3.BACK, deg_to_rad(16.0)))
+		_game._advance_input(p, 0.016)
+	_check(state.heading.angle_to(heading) > 0.001 and state.heading.angle_to(heading) < deg_to_rad(3.0),
+		"tilt makes a bounded fine adjustment")
+	_game._player_recentered(p)
+	_check(state.heading.is_equal_approx(heading), "D's recenter event aims at the same flag")
+	_game._player_button(p, RSController.BTN_B, true)
+	_motion(p, Vector3.LEFT * 6.0, 20)
+	_game._pose_rig(p)
+	var back := state.rig.capture()
+	_check(state.swing.pose_arc < -0.3 and not state.swing.delivering and state.swing.power_preview < 0.001,
+		"backswing moves the rig without falsely filling power")
+	_motion(p, Vector3.RIGHT * 8.0, 12)
+	_motion(p, Vector3.RIGHT * 8.0, 13)
+	_game._pose_rig(p)
+	_check(state.swing.delivering and state.swing.pose_arc > 0.0 and state.swing.power_preview > 0.2
+		and state.rig.capture() != back, "downstroke passes address into a tracked follow-through with a speed meter")
+	var before_reconnect := state.heading
+	p.c.connected = false
+	ControllerHub.controller_disconnected.emit(p.c)
+	p.c.connected = true
+	ControllerHub.controller_connected.emit(p.c)
+	_game._player_button(p, RSController.BTN_B, false)
+	_check(not state.requested and not state.armed and state.aim_waiting, "reconnect cannot release an old swing")
+	_orientation(p, Quaternion(Vector3.BACK, deg_to_rad(28.0)))
+	_game._advance_input(p, 0.04)
+	_check(not state.aim_waiting and state.heading.is_equal_approx(before_reconnect), "first fresh reconnect sample captures a new neutral aim")
+
+
+func _orientation(p: RSPartyGame.Player, pose: Quaternion) -> void:
+	p.c.push_sample(p.c.sample_time + 0.005, pose, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+	_game._on_samples_received(p.c, 1)
+
+
+func _feedback_math() -> void:
+	var area := Rect2(-32.0, -32.0, 64.0, 64.0)
+	var cup := Vector3(8.0, 0.0, 8.0)
+	var world := PhysicsFixture.make(Vector2.ZERO, 0.0, [], [], cup, area)
+	var ball := PhysicsFixture.ball(world, Vector3.ZERO)
+	var from := ball.position
+	var preview := RSGolfAimPreview.new()
+	var putt := RSGolfShot.Mode.PUTT
+	var full := RSGolfShot.Mode.FULL
+	preview.refresh(world, from, Vector3.FORWARD, 20.0, Vector3(0.1, 0.0, 0.0), 2, putt, 0.0)
+	var weak := preview.distance
+	preview.refresh(world, from, Vector3.FORWARD, 20.0, Vector3(0.2, 0.0, 0.0), 2, putt, 0.2)
+	_check(weak > 1.5 and preview.distance > weak and preview.points.size() <= RSGolfAimPreview.MAX_SEGMENTS + 1,
+		"rolling forecast is bounded and increases with power")
+	preview.refresh(world, from, Vector3.FORWARD, 22.0, Vector3.RIGHT, 2, full, 0.2)
+	_check(preview.landing.is_finite() and preview.points.size() > 5 and preview.points[3].y > from.y + 0.4,
+		"full preview shows an airborne arc and first landing")
+	_check(ball.position == from and ball.age_ticks == 0 and ball.outcome == -1 and ball.mode == RSGolfBall.Mode.REST,
+		"preview never advances or modifies the live ball")
+	var weak_twist := RSGolfSwing.map_shot(8.0, Vector3.RIGHT, 0.0, -0.3, false)
+	var hard_twist := RSGolfSwing.map_shot(8.0, Vector3.RIGHT, 0.0, 0.3, false)
+	_check(weak_twist.x == hard_twist.x and weak_twist.y == -hard_twist.y and weak_twist.z == -hard_twist.z,
+		"opposite twists mirror direction and side spin without altering shot power")
+	_check(RSGolfSwing.power_for(0.7, true) < 0.02 and RSGolfSwing.power_for(2.0, true) > 0.1
+		and RSGolfSwing.power_for(9.0, false) > RSGolfSwing.power_for(5.0, false), "putt and full curves preserve gentle inputs and higher power")
+	var spin := Vector3(1.0, 0.0, RSGolfSwing.MAX_SIDE_SPIN)
+	var aim := RSGolfShot.new()
+	var target := RSGolfShot.manual_target(world, from, Vector3.FORWARD, 22.0, spin, RSGolfWorldHit.new())
+	aim.aim(world, from, target, 2, full, spin.z, true)
+	ball.strike(aim.velocity, aim.spin)
+	var descending := false
+	for i in 400:
+		ball.step()
+		descending = descending or ball.velocity.y < 0.0
+		if descending and ball.position.y < 0.15 and ball.velocity.y > 0.0:
+			break
+	preview.refresh(world, from, Vector3.FORWARD, 22.0, spin, 2, full, 0.2)
+	_check(absf(preview.landing.x - ball.position.x) < 0.15 and preview.landing.x < 0.0,
+		"side-spin landing estimate uses the same Magnus scaling and direction as the ball")
+	var pond: Array = [Vector2(0.0, -18.0), Vector2(7.0, 8.0), 0.0, 0.6]
+	world = PhysicsFixture.make(Vector2.ZERO, 0.0, [pond], [], cup, area)
+	preview.invalidate()
+	preview.refresh(world, from, Vector3.FORWARD, 22.0, Vector3.RIGHT, 2, full, 0.2)
+	_check(is_equal_approx(preview.landing.y, 0.6 + RSGolfBall.RADIUS), "inland pond ends the forecast at its own water level")
+	preview.invalidate()
+	preview.refresh(world, from, Vector3.FORWARD, 150.0, Vector3.RIGHT, 0, full, 0.2)
+	_check(not preview.landing.is_finite() and preview.points.size() > 1, "an out-of-range arc displays a path without a false landing")
+	_scorecard_layout()
+
+
+func _scorecard_layout() -> void:
+	const CARD_WIDTH := 670.0
+	const CELL_WIDTH := (CARD_WIDTH - 36.0) / 6.0
+	var original := RSSettings.text_size
+	for mode in RSSettings.TEXT_SCALES.size():
+		RSSettings.text_size = mode
+		for label: String in ["8 (+4) / 0", "罚杆封顶", "Penalty cap", "超时", "Timeout"]:
+			var big := label == "8 (+4) / 0"
+			var font := RSUi.font_numeric() if big else RSUi.font()
+			var fit := RSGolfHud.cell_font_size(label, CELL_WIDTH, 1.0, font, 19.0 if big else 13.0)
+			_check(fit >= (16 if big else 11) and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x <= CELL_WIDTH - 8.0,
+				"four-player results column fits score and separate cap text in both languages and scales")
+	RSSettings.text_size = original
 
 
 func _lifecycle() -> void:

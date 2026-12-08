@@ -1,13 +1,10 @@
 class_name RSGolfCamera
 extends RefCounted
-## A player's view and aim line. The same terrain height keeps both above the visible surface.
+## One player's camera and independently culled aim guide.
 
 const DEFAULT_FOV := 65.0
 const LANDING_SECONDS := 0.6
 const CUP_SECONDS := 1.0
-const AIM_SEGMENTS := 12
-const AIM_LINE_LENGTH := 45.0 ## m of the aim vector displayed
-const AIM_CLEARANCE := 0.13 ## m
 
 var _focus := Vector3.ZERO
 var _ready := false
@@ -15,26 +12,37 @@ var _was_moving := false
 var _land_seconds := 0.0
 var _cup_seconds := 0.0
 var _line: MultiMeshInstance3D
-var _anchor := Vector3.INF
-var _end := Vector3.INF
+var _marker: MeshInstance3D
+var _revision := -1
 
 
 func create_line(parent: Node3D, layer: int, color: Color) -> void:
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.045, 0.045, 1.0)
+	mesh.size = Vector3.ONE
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = color
+	material.albedo_color = color.lerp(Color.WHITE, 0.52)
 	mesh.material = material
 	var segments := MultiMesh.new()
 	segments.transform_format = MultiMesh.TRANSFORM_3D
 	segments.mesh = mesh
-	segments.instance_count = AIM_SEGMENTS
+	segments.instance_count = RSGolfAimPreview.MAX_SEGMENTS
 	_line = MultiMeshInstance3D.new()
 	_line.multimesh = segments
 	_line.layers = layer
 	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(_line)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.78
+	ring.outer_radius = 1.0
+	ring.rings = 32
+	ring.ring_segments = 6
+	ring.material = material
+	_marker = MeshInstance3D.new()
+	_marker.mesh = ring
+	_marker.layers = layer
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(_marker)
 	reset()
 
 
@@ -43,42 +51,49 @@ func reset() -> void:
 	_was_moving = false
 	_land_seconds = 0.0
 	_cup_seconds = 0.0
-	_anchor = Vector3.INF
-	_end = Vector3.INF
+	_revision = -1
 	hide_aim()
 
 
 func release() -> void:
 	if is_instance_valid(_line):
 		_line.queue_free()
+		_marker.queue_free()
 
 
 func hide_aim() -> void:
 	if is_instance_valid(_line):
 		_line.hide()
+		_marker.hide()
 
 
-func show_aim(surface: RSGolfSurface, at: Vector3, heading: Vector3, reach: float) -> void:
-	var end := at + heading * minf(reach, AIM_LINE_LENGTH)
-	if _anchor != at or _end != end:
-		_anchor = at
-		_end = end
-		var from := at + Vector3.UP * AIM_CLEARANCE
+func show_aim(preview: RSGolfAimPreview) -> void:
+	if preview.points.size() < 2:
+		hide_aim()
+		return
+	if _revision != preview.revision:
+		_revision = preview.revision
 		var count := 0
-		for i in AIM_SEGMENTS:
-			var to := at.lerp(end, float(i + 1) / AIM_SEGMENTS)
-			if not surface.contains_xz(to.x, to.z):
-				break
-			to.y = surface.height_at(to.x, to.z) + AIM_CLEARANCE
+		for i in mini(preview.points.size() - 1, RSGolfAimPreview.MAX_SEGMENTS):
+			var from := preview.points[i]
+			var to := preview.points[i + 1]
 			var d := to - from
 			if d.length_squared() <= 0.000001:
-				break
-			var basis := Basis.looking_at(d).scaled_local(Vector3(1.0, 1.0, d.length()))
-			_line.multimesh.set_instance_transform(i, Transform3D(basis, (from + to) * 0.5))
-			from = to
+				continue
+			var width := clampf(preview.points[0].distance_to(from) * 0.003, 0.032, 0.38)
+			var up := Vector3.FORWARD if absf(d.normalized().dot(Vector3.UP)) > 0.998 else Vector3.UP
+			var basis := Basis.looking_at(d, up).scaled_local(Vector3(width, width, d.length()))
+			_line.multimesh.set_instance_transform(count, Transform3D(basis, (from + to) * 0.5))
 			count += 1
 		_line.multimesh.visible_instance_count = count
+		if preview.landing.is_finite():
+			var landing := preview.landing
+			var normal := preview.landing_normal
+			var radius := clampf(preview.distance * 0.018, 0.16, 3.50)
+			_marker.transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)).scaled(Vector3.ONE * radius),
+				landing + normal * (0.045 + radius * 0.036))
 	_line.show()
+	_marker.visible = preview.landing.is_finite()
 
 
 func flyover(camera: Camera3D, surface: RSGolfSurface, tee: Vector3, pin: Vector3,

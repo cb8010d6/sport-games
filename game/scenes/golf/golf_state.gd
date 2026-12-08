@@ -177,6 +177,7 @@ class Visual extends RefCounted:
 		ring.queue_free()
 
 const REACHES := RSGolfShot.REACHES
+enum Guide { AIM, SWING, DONE }
 
 var rules := RSGolfRules.new()
 var events: Array[RSGolfRules.Event] = []  ## reused at 120 Hz; entries exist only on contact
@@ -187,9 +188,18 @@ var replay := RSGolfReplay.new()
 var bot := RSGolfBot.new()
 var stance := Vector3.ZERO
 var putting_stroke := false
+var follow_start := 0.0
 var camera := RSGolfCamera.new()
 var swing := RSGolfSwing.new()
 var stick := RSTiltStick.new()
+var aim_preview := RSGolfAimPreview.new()
+var filtered_axes := Vector2.ZERO
+var aim_waiting := false
+var aim_quiet := 0.0
+var guide := Guide.AIM
+var guide_progress := 0.0
+var notice := ""
+var notice_until := 0
 var heading := Vector3.FORWARD
 var target_distance := 0.0
 var club := 0
@@ -226,6 +236,8 @@ func reset(pars: PackedInt32Array, slot: int) -> void:
 	bot_ticks = 0
 	_command_seq = 0
 	_shot = null
+	guide = Guide.AIM
+	guide_progress = 0.0
 
 
 func start_hole(index: int, tee: Vector3, world: RSGolfWorld) -> bool:
@@ -239,6 +251,10 @@ func start_hole(index: int, tee: Vector3, world: RSGolfWorld) -> bool:
 	replay.discard()
 	bot_ticks = 0
 	_shot = null
+	aim_preview.invalidate()
+	filtered_axes = Vector2.ZERO
+	notice = ""
+	notice_until = 0
 	return true
 
 
@@ -270,7 +286,7 @@ func launch(target: Vector3, bot_putt := false) -> bool:
 	requested = false
 	var manual := human_shot.x > 0.0
 	var aimed := _aim.aim(_world, position, target, club if manual else reach_index,
-		stroke_mode if manual else (RSGolfShot.Mode.PUTT if bot_putt else -1), human_shot.z)
+		stroke_mode if manual else (RSGolfShot.Mode.PUTT if bot_putt else -1), human_shot.z, manual)
 	human_shot = Vector3.ZERO
 	if not aimed:
 		_command = null

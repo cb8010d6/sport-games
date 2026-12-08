@@ -95,6 +95,17 @@ func capture() -> Array[Vector3]:
 	return [_grip, _shaft, _body_pose, _hips]
 
 
+func track_stroke(arc: float, delivering: bool, putting: bool, left_handed: bool) -> void:
+	if putting:
+		pose(Move.PUTT, (arc + 1.0) * 0.5, left_handed)
+	elif arc > 0.0:
+		pose(Move.FOLLOW_THROUGH, arc, left_handed)
+	elif delivering:
+		pose(Move.DELIVERY, 1.0 + arc, left_handed)
+	else:
+		pose(Move.BACKSWING, -arc, left_handed)
+
+
 func show_pose(frame: Array) -> void:
 	_last_move = -1
 	_grip = frame[0]
