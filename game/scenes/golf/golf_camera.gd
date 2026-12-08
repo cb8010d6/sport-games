@@ -5,6 +5,11 @@ extends RefCounted
 const DEFAULT_FOV := 65.0
 const LANDING_SECONDS := 0.6
 const CUP_SECONDS := 1.0
+const LANDING_HINT_HEIGHT := 13.0 ## displayed HUD pixels, independent of render scale
+const LANDING_HINT_HALF_WIDTH := 7.0
+const LANDING_HINT_HALO := 2.5
+const LANDING_HINT_MARGIN := 18.0
+const LANDING_HINT_CLEARANCE := 20.0 ## keep the hint clear of the ball and flag in screen space
 
 var _focus := Vector3.ZERO
 var _ready := false
@@ -14,6 +19,8 @@ var _cup_seconds := 0.0
 var _line: MultiMeshInstance3D
 var _marker: MeshInstance3D
 var _revision := -1
+var _hint_color := Color.WHITE
+var _hint_vertices := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
 func create_line(parent: Node3D, layer: int, color: Color) -> void:
@@ -22,6 +29,7 @@ func create_line(parent: Node3D, layer: int, color: Color) -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color.lerp(Color.WHITE, 0.52)
+	_hint_color = color.lerp(Color.WHITE, 0.28)
 	mesh.material = material
 	var segments := MultiMesh.new()
 	segments.transform_format = MultiMesh.TRANSFORM_3D
@@ -94,6 +102,42 @@ func show_aim(preview: RSGolfAimPreview) -> void:
 				landing + normal * (0.045 + radius * 0.036))
 	_line.show()
 	_marker.visible = preview.landing.is_finite()
+
+
+func draw_landing_hint(hud: Control, camera: Camera3D, landing: Vector3, ball: Vector3, pin: Vector3) -> void:
+	var anchor := landing_hint_position(camera, hud.size, landing, ball, pin)
+	if not anchor.is_finite():
+		return
+	var tip := anchor - Vector2(0.0, 2.0)
+	_hint_vertices[0] = tip
+	_hint_vertices[1] = tip - Vector2(LANDING_HINT_HALF_WIDTH, LANDING_HINT_HEIGHT)
+	_hint_vertices[2] = tip + Vector2(LANDING_HINT_HALF_WIDTH, -LANDING_HINT_HEIGHT)
+	hud.draw_colored_polygon(_hint_vertices, _hint_color)
+	for i in 3:
+		hud.draw_line(_hint_vertices[i], _hint_vertices[(i + 1) % 3], RSUi.INK, LANDING_HINT_HALO, true)
+
+
+static func landing_hint_position(camera: Camera3D, size: Vector2, landing: Vector3, ball: Vector3, pin: Vector3) -> Vector2:
+	if not landing.is_finite() or not camera.is_position_in_frustum(landing):
+		return Vector2.INF
+	var render_size := camera.get_viewport().get_visible_rect().size
+	if render_size.x <= 0.0 or render_size.y <= 0.0:
+		return Vector2.INF
+	var scale := size / render_size
+	var anchor := camera.unproject_position(landing) * scale
+	var margin := Vector2.ONE * LANDING_HINT_MARGIN
+	if not Rect2(margin, size - margin * 2.0).has_point(anchor):
+		return Vector2.INF
+	var centre := anchor - Vector2(0.0, LANDING_HINT_HEIGHT * 0.5)
+	if camera.is_position_in_frustum(ball) and centre.distance_to(camera.unproject_position(ball) * scale) < LANDING_HINT_CLEARANCE:
+		return Vector2.INF
+	# A front-facing hint must stay clear of the pole as well as the cup.
+	if camera.is_position_in_frustum(pin) or camera.is_position_in_frustum(pin + Vector3.UP * 1.8):
+		var foot := camera.unproject_position(pin) * scale
+		var top := camera.unproject_position(pin + Vector3.UP * 1.8) * scale
+		if centre.distance_to(Geometry2D.get_closest_point_to_segment(centre, foot, top)) < LANDING_HINT_CLEARANCE:
+			return Vector2.INF
+	return anchor
 
 
 func flyover(camera: Camera3D, surface: RSGolfSurface, tee: Vector3, pin: Vector3,

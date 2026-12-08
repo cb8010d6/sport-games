@@ -815,6 +815,8 @@ func _draw_hud(h: PlayerHud, p: Player, k: float) -> void:
 		return
 	if phase != Phase.PLAY or card_elapsed >= 0.0 or intro_elapsed >= 0.0:
 		return
+	if not p.fake and state.rules.ready() and not state.requested and state.stroke_mode != RSGolfShot.Mode.PUTT:
+		state.camera.draw_landing_hint(h, p.cam, state.aim_preview.landing, state.position, course.pin_pos(hole_index))
 	RSGolfHud.draw_player(self, h, state, hole_index, _pars[hole_index],
 		_flat(course.pin_pos(hole_index) - state.position).length(), course.lie_at(state.position),
 		physics_world.wind, p.cam, k, hole_tick, not p.fake)

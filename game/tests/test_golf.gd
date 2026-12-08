@@ -422,6 +422,26 @@ func _feedback_math() -> void:
 	preview.refresh(world, from, Vector3.FORWARD, 150.0, Vector3.RIGHT, 0, full, 0.2)
 	_check(not preview.landing.is_finite() and preview.points.size() > 1, "an out-of-range arc displays a path without a false landing")
 	_scorecard_layout()
+	_landing_hint()
+
+
+func _landing_hint() -> void:
+	var camera := Camera3D.new()
+	add_child(camera)
+	var split := Vector2(796.0, 446.0)
+	var landing := Vector3(0.0, 0.0, -120.0)
+	var ball := Vector3(2.0, -1.0, -4.0)
+	var pin := Vector3(-10.0, -2.0, -80.0)
+	var centre := RSGolfCamera.landing_hint_position(camera, split, landing, ball, pin)
+	_check(centre.is_equal_approx(split * 0.5) and RSGolfCamera.LANDING_HINT_HEIGHT >= 12.0,
+		"distant landing projects to a legible marker in a four-player viewport")
+	_check(not RSGolfCamera.landing_hint_position(camera, split, -landing, ball, pin).is_finite()
+		and not RSGolfCamera.landing_hint_position(camera, split, landing + Vector3.RIGHT * 400.0, ball, pin).is_finite(),
+		"offscreen and behind-camera landings do not draw")
+	_check(not RSGolfCamera.landing_hint_position(camera, split, landing, landing, pin).is_finite()
+		and not RSGolfCamera.landing_hint_position(camera, split, landing, ball, landing).is_finite(),
+		"landing hint stays clear of the ball and flag")
+	camera.queue_free()
 
 
 func _scorecard_layout() -> void:
