@@ -32,8 +32,8 @@ def report():
 class BenchTests(unittest.TestCase):
     def test_matrix_defaults_and_deduplication(self):
         cases = bench.expand_matrix(bench.build_parser().parse_args([]))
-        self.assertEqual(len(cases), 54)
-        self.assertEqual(len(set(cases)), 54)
+        self.assertEqual(len(cases), 63)
+        self.assertEqual(len(set(cases)), 63)
         self.assertEqual(cases[0], bench.Case("plane", 0, 1, 2, 1))
         args = arguments("--maps", "0", "1", "0", "--players", "2", "2", "4", "--quality", "1", "2")
         self.assertEqual(len(bench.expand_matrix(args)), 8)

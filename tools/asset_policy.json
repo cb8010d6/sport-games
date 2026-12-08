@@ -123,6 +123,24 @@
       "basis": "maintainer-declaration"
     },
     {
+      "prefix": "game/assets/sfx/golf_",
+      "license": "MIT",
+      "evidence": "game/assets/sfx/CREDITS.md",
+      "extensions": [".wav"]
+    },
+    {
+      "prefix": "game/assets/sfx/links_amb.wav",
+      "license": "MIT",
+      "evidence": "game/assets/sfx/CREDITS.md",
+      "extensions": [".wav"]
+    },
+    {
+      "prefix": "game/assets/sfx/park_amb.wav",
+      "license": "MIT",
+      "evidence": "game/assets/sfx/CREDITS.md",
+      "extensions": [".wav"]
+    },
+    {
       "prefix": "game/assets/sfx/",
       "license": "MIT",
       "evidence": "docs/ASSET_PROVENANCE.md#maintainer-declared-ai-originals",

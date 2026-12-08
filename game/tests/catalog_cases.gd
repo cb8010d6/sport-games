@@ -27,7 +27,11 @@ const LEGACY_MAPS := {"ski": 4, "basketball": 2}
 
 static func run(check: Callable) -> void:
 	var games := RSCatalog.games()
-	check.call(games.size() == LEGACY.size(), "catalog lists the six menu games")
+	check.call(games.size() == LEGACY.size() + 1 and games.back()["id"] == "golf",
+		"catalog keeps the existing games and adds golf")
+	var golf := RSCatalog.find_game("golf")
+	check.call(golf.get("scene") == "res://scenes/golf/golf_game.tscn" and RSCatalog.maps("golf").size() == 2,
+		"golf menu opens its two-map scene")
 	for i in mini(games.size(), LEGACY.size()):
 		var entry: Dictionary = games[i]
 		var id: String = LEGACY[i][0]

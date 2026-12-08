@@ -15,7 +15,7 @@ node tools/sync_assets.mjs --check
 通过后使用 Godot 打开 `game/project.godot`。不需要 Blender、npm 安装或 Git LFS。
 中枢的 Python 环境仍按 [开发说明](DEVELOPMENT.md) 安装。
 
-脚本处理 58 组 Poly Haven 素材、222 个文件，当前总量 799,958,793 字节，约 763 MiB。
+脚本处理 66 组 Poly Haven 素材、260 个文件，当前总量 872,844,845 字节，约 832 MiB。
 已有且 SHA-256 一致的文件直接跳过；中断后重跑只会下载缺失或失败的文件。
 单个未完成文件会重新下载，不支持该文件内部的 HTTP 断点续传。
 
@@ -34,12 +34,13 @@ node tools/sync_assets.mjs --check               # 离线校验全部下载文�
 |---|---|---|
 | Poly Haven 原始纹理、HDR 天空和模型 buffer | 原站下载，Git 忽略 | 原站 CC0；逐文件记录在 `tools/assets.lock.json` |
 | glTF 描述、Godot `.import` / `.uid`、来源清单 | 普通 Git | 保留来源与可移植配置 |
-| 16 个角色及配套纹理（包含开发中的高尔夫） | 普通 Git | Blender/MakeHuman 系统素材生成，CC0；生成脚本在 `tools/blender/` |
+| 16 个角色及配套纹理（含高尔夫） | 普通 Git | Blender/MakeHuman 系统素材生成，CC0；生成脚本在 `tools/blender/` |
 | 6 组树木图集 | 普通 Git | 从 Poly Haven CC0 模型烘焙 |
 | 4 个减面模型的 buffer 和 1 张加工纹理 | 普通 Git | 从 Poly Haven CC0 模型加工；17 张未改变的纹理直接引用原站同步文件 |
 | 手柄模型、35 个成品音效、3 张贴花 | 普通 Git | 项目提供者确认 AI 原创，按项目 MIT；见 [来源声明](ASSET_PROVENANCE.md) |
 | 三首背景 / 胜利音乐 | 普通 Git | 本次贡献的乐谱与程序合成，无外部采样，输出 CC0；见 [生成记录](../game/assets/music/CREDITS.md) |
-| 六张主菜单项目预览 | 普通 Git，约 1.06 MiB | 从实际项目相机导出，MIT 代码与 CC0 场景素材；见 [生成记录](../game/assets/previews/CREDITS.md) |
+| 六个高尔夫音效 | 普通 Git，约 1.56 MiB | 用标准库振荡器与固定种子噪声合成，无外部输入，按 MIT 分发；见 [生成记录](../game/assets/sfx/CREDITS.md) |
+| 七张主菜单项目预览 | 普通 Git，约 1.23 MiB | 从实际项目相机导出，MIT 代码与 CC0 场景素材；见 [生成记录](../game/assets/previews/CREDITS.md) |
 | 下载缓存、工具、证书、日志和私人配置 | 仅本机，Git 忽略 | 不分发 |
 
 以上 166 个角色/树木/减面生成文件约 673 MiB，最大文件 `skier1.glb` 约 22.3 MiB。

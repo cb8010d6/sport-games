@@ -1,5 +1,5 @@
 extends Node
-## Physics and party-shell checks for the hidden singles prototype.
+## Physics, sensor and lifecycle regression checks for the table-tennis prototype.
 
 const Phase := RSTableTennisRules.Phase
 const SCENE := preload("res://scenes/table_tennis/table_tennis_game.tscn")
@@ -352,7 +352,7 @@ func _live_geometry() -> void:
 func _party_lifecycle() -> void:
 	var game := SCENE.instantiate() as RSTableTennisGame
 	add_child(game)
-	_check(game.players.size() == 2 and game.demo == 2, "the demo uses exactly two singles players")
+	_check(game.players.size() == game.demo and game.demo in [2, 4], "the demo keeps the requested participant count")
 	game._start_countdown()
 	game.phase = RSPartyGame.Phase.PLAY
 	var server := game.match_state.rules.server
