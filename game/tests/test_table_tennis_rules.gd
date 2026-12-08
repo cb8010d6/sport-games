@@ -1,5 +1,5 @@
 extends Node
-## Synthetic singles contacts exercise the scoring ledger without loading a court or player.
+## Synthetic singles and doubles contacts exercise the ledger without loading a court.
 
 
 const Phase := RSTableTennisRules.Phase
@@ -13,6 +13,8 @@ func _ready() -> void:
 	_rallies()
 	_scoring()
 	_cutoff()
+	_doubles_rotation()
+	_doubles_contacts()
 	print("RS_TABLE_TENNIS_RULES_TESTS: %d checks, %d failures" % [_checks, _failures])
 	get_tree().quit(int(_failures != 0))
 
@@ -152,17 +154,61 @@ func _cutoff() -> void:
 
 static func _serve(rules: RSTableTennisRules) -> void:
 	rules.hit(rules.server)
-	rules.bounce(rules.server)
-	rules.bounce(1 - rules.server)
+	var team := RSTableTennisRules.side_of(rules.server)
+	rules.bounce(team)
+	rules.bounce(1 - team)
 
 
 static func _award(rules: RSTableTennisRules, side: int) -> void:
-	if side == rules.server:
+	if side == RSTableTennisRules.side_of(rules.server):
 		_serve(rules)
 		rules.out()
 	else:
 		rules.serve_timeout()
 	rules.next_point()
+
+
+func _doubles_rotation() -> void:
+	var rules := RSTableTennisRules.new()
+	for opener in 2:
+		rules.start(opener, 2)
+		var rotation := [0, 1, 2, 3] if opener == 0 else [1, 0, 3, 2]
+		for point in 26:
+			var turn := ((point >> 1) if point < 20 else 10 + point - 20) % 4
+			var server: int = rotation[turn]
+			var receiver: int = rotation[(turn + 1) % 4]
+			_check(rules.server == server and rules.first_receiver() == receiver,
+				"doubles server/return order at point %d, opening team %d" % [point, opener])
+			if point in [1, 19, 20]:
+				var score := rules.points.duplicate()
+				rules.hit(server)
+				rules.net()
+				rules.bounce(server & 1)
+				rules.bounce(1 - (server & 1))
+				_check(rules.is_let and rules.points == score and rules.server == server and rules.first_receiver() == receiver,
+					"let preserves score and both player identities")
+				rules.next_point()
+			_award(rules, point % 2)
+
+
+func _doubles_contacts() -> void:
+	var rules := RSTableTennisRules.new()
+	rules.start(0, 2)
+	_serve(rules)
+	# The serve may land in either lateral half; only the depth-side bounce is reported.
+	_check(rules.phase == Phase.RALLY and rules.receiver == 1, "legal serve activates the assigned receiver")
+	for player in [1, 2, 3, 0, 1]:
+		_check(rules.receiver == player and rules.bounce_count == 1, "every legal shot changes which partner may return")
+		rules.hit(player)
+		rules.bounce(1 - (player & 1))
+	_check(rules.hitter == 1 and rules.receiver == 2 and rules.phase == Phase.RALLY, "stroke order repeats after four players")
+	rules.hit(0)
+	_check(rules.point_winner == 1 and rules.points[1] == 1, "contact from wrong partner loses the point")
+	rules.hit(3)
+	_check(rules.points[1] == 1, "end-of-point lock also applies to doubles")
+	rules.start(1, 2)
+	rules.hit(3)
+	_check(rules.point_winner == 0, "wrong player serving costs their team a point")
 
 
 func _check(passed: bool, message: String) -> void:

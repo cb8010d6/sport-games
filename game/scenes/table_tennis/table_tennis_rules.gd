@@ -1,6 +1,7 @@
 class_name RSTableTennisRules
 extends RefCounted
-## Singles point and match ledger. Submit contacts in physical order, then step the match clock.
+## Singles and doubles ledger. Player IDs alternate teams: A1, B1, A2, B2.
+## Submit contacts in physical order, then step the match clock.
 
 enum Phase { SERVE_READY, SERVE_OWN, SERVE_RECEIVE, RALLY, POINT_OVER, MATCH_OVER }
 
@@ -23,6 +24,8 @@ var point_serial := 0
 var point_winner := -1
 var is_let := false
 var winner := -1
+var abandoned := false
+var forfeiting_team := -1
 var tick := 0
 var finished: bool:
 	get:
@@ -30,14 +33,22 @@ var finished: bool:
 
 var _serve_touched_net := false
 var _count_final_step := false
+var _serve_order := PackedInt32Array([0, 1])
+var _serve_turn := 0
 
 
-func start(first_server := 0) -> void:
-	assert(first_server == 0 or first_server == 1, "A singles match uses sides 0 and 1")
+func start(first_team := 0, size := 1) -> void:
+	assert(first_team in [0, 1] and size in [1, 2], "Two teams of one or two players are required")
 	points.fill(0)
-	server = first_server
+	_serve_order = PackedInt32Array([first_team, 1 - first_team])
+	if size == 2:
+		_serve_order.append_array(PackedInt32Array([first_team + 2, 3 - first_team]))
+	_serve_turn = 0
+	server = first_team
 	point_serial = 0
 	winner = -1
+	abandoned = false
+	forfeiting_team = -1
 	tick = 0
 	_count_final_step = false
 	_reset_point()
@@ -48,32 +59,39 @@ func next_point() -> void:
 		_reset_point()
 
 
-func hit(side: int) -> void:
+func replay_point() -> void:
+	## A reconnect replays the open point without resetting points, the clock or service.
+	if not finished:
+		_reset_point()
+
+
+func hit(player: int) -> void:
 	## Only physical contacts enter the ledger. Button presses without contact stay with the game.
-	if side < 0 or side > 1 or phase >= Phase.POINT_OVER:
+	if player < 0 or player >= _serve_order.size() or phase >= Phase.POINT_OVER:
 		return
-	if phase == Phase.SERVE_READY and side == server:
+	if phase == Phase.SERVE_READY and player == server:
 		phase = Phase.SERVE_OWN
-	elif phase != Phase.RALLY or side != receiver or bounce_count != 1:
-		_resolve_point(1 - side)
+	elif phase != Phase.RALLY or player != receiver or bounce_count != 1:
+		_resolve_point(1 - side_of(player))
 		return
-	hitter = side
-	receiver = 1 - side
+	hitter = player
+	receiver = _next_hitter(player)
 	bounce_count = 0
 
 
 func bounce(side: int) -> void:
 	if side < 0 or side > 1:
 		return
+	var receiving_team := side_of(receiver)
 	match phase:
 		Phase.SERVE_OWN:
-			if side == server:
+			if side == side_of(server):
 				phase = Phase.SERVE_RECEIVE
 			else:
-				_resolve_point(receiver)
+				_resolve_point(receiving_team)
 		Phase.SERVE_RECEIVE:
-			if side != receiver:
-				_resolve_point(receiver)
+			if side != receiving_team:
+				_resolve_point(receiving_team)
 			elif _serve_touched_net:
 				_resolve_point(-1)
 			else:
@@ -81,11 +99,11 @@ func bounce(side: int) -> void:
 				bounce_count = 1
 		Phase.RALLY:
 			if bounce_count > 0:
-				_resolve_point(hitter)
-			elif side == receiver:
+				_resolve_point(side_of(hitter))
+			elif side == receiving_team:
 				bounce_count = 1
 			else:
-				_resolve_point(receiver)
+				_resolve_point(receiving_team)
 
 
 func net() -> void:
@@ -96,14 +114,29 @@ func net() -> void:
 func out() -> void:
 	match phase:
 		Phase.SERVE_OWN, Phase.SERVE_RECEIVE:
-			_resolve_point(1 - server)
+			_resolve_point(1 - side_of(server))
 		Phase.RALLY:
-			_resolve_point(hitter if bounce_count > 0 else receiver)
+			_resolve_point(side_of(hitter if bounce_count > 0 else receiver))
 
 
 func serve_timeout() -> void:
 	if phase == Phase.SERVE_READY:
-		_resolve_point(1 - server)
+		_resolve_point(1 - side_of(server))
+
+
+func forfeit(team: int) -> void:
+	if not finished:
+		forfeiting_team = team
+		winner = 1 - team
+		phase = Phase.MATCH_OVER
+		_count_final_step = true
+
+
+func abandon() -> void:
+	if not finished:
+		abandoned = true
+		phase = Phase.MATCH_OVER
+		_count_final_step = true
 
 
 func step() -> void:
@@ -119,8 +152,29 @@ func step() -> void:
 
 
 func score(side: int) -> int:
-	assert(side == 0 or side == 1, "A singles match uses sides 0 and 1")
+	assert(side == 0 or side == 1, "A match uses sides 0 and 1")
+	if abandoned:
+		return 0
 	return points[side] * POINT_MULTIPLIER + (WIN_BONUS if finished and side == winner else 0)
+
+
+static func side_of(player: int) -> int:
+	return player & 1
+
+
+func first_receiver() -> int:
+	return _serve_order[(_serve_turn + 1) % _serve_order.size()]
+
+
+func _next_hitter(player: int) -> int:
+	if _serve_order.size() == 2:
+		return 1 - player
+	var first := first_receiver()
+	if player == server:
+		return first
+	if player == first:
+		return server ^ 2
+	return (first ^ 2) if player == (server ^ 2) else server  # IDs 0↔2 and 1↔3 are teammates.
 
 
 func _reset_point() -> void:
@@ -149,4 +203,5 @@ func _resolve_point(side: int) -> void:
 		return
 	var total := points[0] + points[1]
 	if total % 2 == 0 or mini(points[0], points[1]) >= DEUCE:
-		server = 1 - server
+		_serve_turn = (_serve_turn + 1) % _serve_order.size()
+		server = _serve_order[_serve_turn]
