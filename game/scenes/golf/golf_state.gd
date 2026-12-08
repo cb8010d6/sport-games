@@ -6,6 +6,7 @@ class PresentedBall extends RSGolfBall:
 	## Observe the exact first terrain sweep before bounce resolution can advance past it.
 	## This does not emit a scoring outcome or alter the physical shot.
 	var landing_point := Vector3.INF
+	var landing_tick := -1
 	var landing_normal := Vector3.UP
 	var landing_lie := RSGolfCourse.Lie.FAIRWAY
 	var _awaiting_landing := false
@@ -29,6 +30,7 @@ class PresentedBall extends RSGolfBall:
 					continue
 				var normal := _hit.normals[i]
 				landing_point = _hit.point if _hit.kind == RSGolfWorldHit.Kind.TERRAIN else _hit.centre - normal * RADIUS
+				landing_tick = age_ticks
 				landing_normal = normal
 				landing_lie = _world.lie_at(landing_point) as RSGolfCourse.Lie
 				_awaiting_landing = false
@@ -412,7 +414,7 @@ func advance_tick(next_tick: int) -> void:
 
 
 func present_landing(effects_enabled: bool) -> void:
-	if not motion.landing_point.is_finite():
+	if not motion.landing_point.is_finite() or motion.age_ticks < motion.landing_tick:
 		return
 	var lie := motion.landing_lie
 	if effects_enabled and lie < RSGolfCourse.Lie.WATER:

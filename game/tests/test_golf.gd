@@ -162,6 +162,12 @@ func _landing_checks() -> void:
 			_check(state.motion.landing_lie == expected and absf(course.surface.height_at(impact.x, impact.z) - impact.y) < 0.003,
 				"first impact comes from the swept grass or sand surface")
 			_check(state.motion.mode == RSGolfBall.Mode.FLIGHT, "first impact is captured before flight ends")
+			var contact_tick := state.motion.age_ticks
+			state.motion.age_ticks = contact_tick - 1
+			state.present_landing(true)
+			_check(not state.visual.landing.visible and state.motion.landing_point == impact,
+				"precomputed contact stays pending until the displayed ball reaches it")
+			state.motion.age_ticks = contact_tick
 			state.present_landing(true)
 			var effect := state.visual.landing
 			var tint := state.visual._landing_color
