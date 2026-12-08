@@ -544,5 +544,10 @@
  "一杆进洞回放": "Hole-in-one replay",
  "进洞推杆回放": "Holed putt replay",
  "开球回放": "Drive replay",
- "最佳一杆回放": "Best shot replay"
+ "最佳一杆回放": "Best shot replay",
+ "赛点 · %s": "Match point · %s",
+ "平分 · 每分换发": "Deuce · serve changes every point",
+ "一局 11 分 · 15 分封顶": "One game to 11 · capped at 15",
+ "扣杀制胜回放": "Winning smash replay",
+ "精彩回合回放 · %d 拍": "Best rally replay · %d shots"
 }

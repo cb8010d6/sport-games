@@ -1,14 +1,30 @@
 class_name RSTableTennisGame
 extends RSPartyGame
-## Hidden singles and doubles. The party shell owns joining, teams, views and results.
+## Singles and doubles. The party shell owns joining, teams, views and results; this script adds
+## the opening flyover, the broadcast scoreboard, the best-rally replay, the podium, computer
+## tiers and the single-player record rules.
 
 const SEED := 603902
 const DOUBLES_MIN := 3
 const CAMERA_OFFSET := 0.18 ## m between partners' camera positions and the centre
+const CAMERA_FOV := 59.0 ## degrees
+const INTRO := 4.0 ## s of flyover before the shared 3 s countdown
+const INTRO_FOV := 68.0 ## degrees at the start of the flyover
+const PODIUM_ENTRY := 1.6 ## s
+const PODIUM_FOV := 43.0 ## degrees
+const PODIUM_EYE := Vector3(7.5, 2.4, 0.0) ## m from the podium, along its facing (+X)
+const PODIUM_LOOK := 1.1 ## m above the podium origin
+const TABLE_LOOK := Vector3(0.0, 0.82, 0.0) ## m, where play cameras aim
 
 var match_state := RSTableTennisMatch.new()
+var highlight := RSTableTennisHighlight.new()
 var _court: RSTableTennisCourt
 var _participants: Array[Player] = []
+var _replay := RSReplay.new()
+var _replay_end := 0.0
+var _podium_at := 0.0
+var _podium_on := false
+var _disconnected := false
 
 
 func _game_name() -> String:
@@ -30,7 +46,7 @@ func _maps() -> Array:
 func _setup_world() -> void:
 	ControllerHub.samples_received.connect(_on_samples_received)
 	ControllerHub.controller_disconnected.connect(_on_controller_disconnected)
-	_set_camera(lobby_cam, 0)
+	_lobby_camera()
 
 
 func _load_map(index: int) -> void:
@@ -41,6 +57,7 @@ func _load_map(index: int) -> void:
 	_court = RSTableTennisCourt.new()
 	add_child(_court)
 	_court.build(index)
+	_court.build_podium(font)
 	_reset_match(index)
 
 
@@ -64,12 +81,43 @@ func _round_started(_list: Array) -> void:
 	_participants.assign(RSTeams.lineup(self))
 	var size := _team_size(_participants.size())
 	_reset_match(map_index, size)
+	_reset_results()
+	_disconnected = false
 	for player in _participants.size():
 		var p := _participants[player]
 		match_state.set_player(player, p.fake, p.c.connected)
 		match_state.cancel_input(player, p.c)
+		if p.fake:
+			# Only the solo computer plays at the chosen tier; demo and filler bots stay normal.
+			var solo_bot := solo_mode and not p.filler and p.c.kind == "bot"
+			var tier := RSSolo.difficulty as RSTableTennisBot.Level if solo_bot else RSTableTennisBot.Level.NORMAL
+			match_state.configure_bot(player, tier, bot_error() if solo_bot else 1.0, bot_ability() if solo_bot else -1.0)
 		_set_camera(p.cam, player, size == 2)
 	_update_status()
+
+
+func _countdown_time() -> float:
+	return INTRO + COUNTDOWN_TIME
+
+
+func _countdown_process(_delta: float) -> void:
+	var doubles := _participants.size() >= DOUBLES_MIN
+	for player in _participants.size():
+		var camera := _participants[player].cam
+		if camera == null:
+			continue
+		if phase_time >= INTRO:
+			_set_camera(camera, player, doubles)
+			continue
+		# Venue corner -> over the table -> behind the player's own end.
+		var side := RSTableTennisMatch.side_sign(player)
+		RSIntro.apply(camera, phase_time, INTRO, Vector3(4.2 * side, 4.6, -3.4 * side), Vector3(0.0, 3.1, 0.7 * side),
+			_camera_spot(player, doubles), Vector3(0.0, RSTableTennisMatch.TABLE_TOP, 0.0), TABLE_LOOK, INTRO_FOV, CAMERA_FOV)
+
+
+func _play_started() -> void:
+	for player in _participants.size():
+		_set_camera(_participants[player].cam, player, _participants.size() >= DOUBLES_MIN)
 
 
 func _play_process(delta: float) -> void:
@@ -85,6 +133,9 @@ func _play_process(delta: float) -> void:
 	if waiting and not match_state.waiting_for_reconnect():
 		_cancel_inputs()
 	_court.sync(match_state)
+	highlight.record(match_state)
+	if serial != match_state.rules.point_serial:
+		highlight.point_finished(match_state.last_point)
 	if serial != match_state.rules.point_serial or phase_before != match_state.rules.phase \
 			or ready_before != _ready_player() or waiting != match_state.waiting_for_reconnect():
 		_update_status()
@@ -95,6 +146,81 @@ func _play_process(delta: float) -> void:
 			# Commit an empty result before the shared results screen tries to award ranks.
 			RSTournament.record(game_id(), [])
 		finish_round()
+
+
+func finish_round() -> void:
+	if _result_committed:
+		return # A second call during RESULTS must not restart the replay or the podium.
+	ui.results_on_right(true)
+	var longest := 0.0 if match_state.rules.abandoned else highlight.seconds()
+	_replay.reset(highlight.clip if longest > 0.0 else [])
+	_replay_end = longest
+	_podium_at = RSReplay.lead_out(longest, RSTableTennisHighlight.PLAY_SECONDS)
+	_podium_on = false
+	results_delay = _podium_at + PODIUM_ENTRY
+	super.finish_round()
+
+
+func _results_process(_delta: float) -> void:
+	if phase_time < _podium_at:
+		# Replay only samples recorded frames: no physics, rules, input or scoring run here.
+		if _replay.sample(minf(phase_time, _replay_end), RSTableTennisHighlight.SPEED):
+			var a := _replay.a
+			var b := _replay.b
+			var runners: PackedFloat32Array = (a["runners"] as PackedFloat32Array).duplicate()
+			var next: PackedFloat32Array = b["runners"]
+			for i in mini(runners.size(), next.size()):
+				runners[i] = lerpf(runners[i], next[i], _replay.weight)
+			_court.show_frame((a["ball"] as Vector3).lerp(b["ball"], _replay.weight), runners)
+	elif not _podium_on:
+		_start_podium()
+
+
+func _start_podium() -> void:
+	_podium_on = true
+	var order := ranked_players()
+	var podium := _court.podium
+	podium.present_places(RSTeams.places(self, order))
+	views.hide()
+	lobby_cam.current = true
+	lobby_cam.fov = PODIUM_FOV
+	lobby_cam.global_position = podium.global_position + podium.global_basis.z * PODIUM_EYE.x + Vector3.UP * PODIUM_EYE.y
+	lobby_cam.look_at(podium.global_position + Vector3.UP * PODIUM_LOOK)
+	podium.fit_left(lobby_cam)
+	var spots: Array[Vector3] = []
+	spots.resize(_participants.size())
+	var tags := PackedStringArray()
+	tags.resize(_participants.size())
+	for i in order.size():
+		var player := _participants.find(order[i])
+		if player >= 0:
+			spots[player] = podium.spot(i)
+			tags[player] = RSTableTennisHud.side_label([order[i]], 0)
+	_court.show_podium(spots, tags, lobby_cam.global_position)
+
+
+func _reset_results() -> void:
+	highlight.reset()
+	_replay.reset([])
+	_replay_end = 0.0
+	_podium_at = 0.0
+	_podium_on = false
+	results_delay = 0.0
+	ui.results_on_right(false)
+	if is_instance_valid(_court):
+		_court.podium.reset()
+
+
+func _to_lobby() -> void:
+	_reset_results()
+	_lobby_camera()
+	if is_instance_valid(_court):
+		_court.sync(match_state)
+	super._to_lobby()
+
+
+func _lobby_camera() -> void:
+	_set_camera(lobby_cam, 0)
 
 
 func _player_button(p: Player, button: int, pressed: bool) -> void:
@@ -126,6 +252,7 @@ func _on_controller_disconnected(controller: RSController) -> void:
 		return
 	var player := _controller_player(controller)
 	if player >= 0 and not _participants[player].fake:
+		_disconnected = true
 		match_state.set_player(player, false, false)
 		_cancel_inputs()
 		_update_status()
@@ -152,8 +279,12 @@ func _cancel_inputs() -> void:
 		match_state.cancel_input(player, _participants[player].c)
 
 
-func can_record(_p: Player) -> bool:
-	return false # Official records start with the single-player challenge in T8.
+func can_record(p: Player) -> bool:
+	## Official records come only from a complete single-player match against the computer:
+	## no doubles or party rounds, forfeits, cancelled matches or disconnects.
+	var rules := match_state.rules
+	return solo_mode and rules.finished and not rules.abandoned and rules.forfeiting_team < 0 \
+		and not _disconnected and super.can_record(p)
 
 
 func _result_detail(p: Player) -> String:
@@ -211,11 +342,20 @@ func _timing_text(timing: RSTableTennisMatch.Timing) -> String:
 
 
 func _draw_overlay(o: Overlay, k: float) -> void:
+	if phase == Phase.COUNTDOWN:
+		var alpha := RSIntro.fade(phase_time, INTRO)
+		if alpha > 0.0:
+			draw_title_card(o, tr(str(RSTableTennisCourt.MAPS[map_index]["name"])), tr("一局 11 分 · 15 分封顶"), alpha, k)
+		return
+	if phase == Phase.RESULTS:
+		if phase_time < _podium_at and highlight.best != null:
+			var label := tr("扣杀制胜回放") if highlight.best.smash else tr("精彩回合回放 · %d 拍") % highlight.best.hits
+			draw_pill(o, label, Vector2(o.size.x * 0.5, 40.0 * k), 21.0 * k, RSUi.ACCENT)
+		return
 	if phase != Phase.PLAY:
 		return
 	var rules := match_state.rules
-	var score := "%d : %d" % [rules.points[0], rules.points[1]] # no-i18n
-	draw_text(o, score, Vector2(o.size.x * 0.5, 48.0 * k), 28.0 * k, RSUi.TEXT, true, false, num_font)
+	RSTableTennisHud.draw_board(self, o, rules, _participants, k)
 	draw_clock(o, float(RSTableTennisRules.MATCH_TICKS - rules.tick) * RSBallFlight.STEP, k)
 	if match_state.waiting_for_reconnect():
 		draw_pill(o, tr("等待手柄重连"), Vector2(o.size.x * 0.5, o.size.y * 0.4), 20.0 * k)
@@ -235,10 +375,14 @@ func _update_status() -> void:
 		send_ui(_participants[player], {"title": "TTENNIS", "main": score, "sub": action, "legends": ["", toss, "", null]})
 
 
+static func _camera_spot(player: int, doubles := false) -> Vector3:
+	var side := RSTableTennisMatch.side_sign(player)
+	var shift := CAMERA_OFFSET * side * (1.0 if player < 2 else -1.0) if doubles else 0.0
+	return Vector3(shift, 2.35, 3.65 * side)
+
+
 static func _set_camera(camera: Camera3D, player: int, doubles := false) -> void:
 	if camera != null:
-		var side := RSTableTennisMatch.side_sign(player)
-		var shift := CAMERA_OFFSET * side * (1.0 if player < 2 else -1.0) if doubles else 0.0
-		camera.position = Vector3(shift, 2.35, 3.65 * side)
-		camera.look_at(Vector3(0.0, 0.82, 0.0))
-		camera.fov = 59.0
+		camera.position = _camera_spot(player, doubles)
+		camera.look_at(TABLE_LOOK)
+		camera.fov = CAMERA_FOV
