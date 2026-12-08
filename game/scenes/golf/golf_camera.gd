@@ -2,6 +2,7 @@ class_name RSGolfCamera
 extends RefCounted
 ## One player's camera and independently culled aim guide.
 
+const MIN_ORBIT_TICKS := 150 ## 1.25 s; keep taps and immediate impacts steady
 const DEFAULT_FOV := 65.0
 const LANDING_SECONDS := 0.6
 const CUP_SECONDS := 1.0
@@ -13,6 +14,9 @@ const LANDING_HINT_MARGIN := 18.0
 const LANDING_HINT_CLEARANCE := 20.0 ## keep the hint clear of the ball and flag in screen space
 
 var _focus := Vector3.ZERO
+var _entry_eye := Vector3.ZERO
+var _entry_focus := Vector3.ZERO
+var _exit_eye := Vector3.ZERO
 var _ready := false
 var _was_moving := false
 var _land_seconds := 0.0
@@ -152,8 +156,13 @@ func flyover(camera: Camera3D, surface: RSGolfSurface, tee: Vector3, pin: Vector
 
 
 func update(camera: Camera3D, surface: RSGolfSurface, at: Vector3, heading: Vector3,
-		motion: RSGolfBall, putting: bool, delta: float, golfer := Vector3.INF) -> void:
+		motion: RSGolfBall, putting: bool, delta: float, golfer := Vector3.INF,
+		trajectory: RSGolfTrajectory = null, alpha := 1.0) -> void:
 	var moving := motion.active()
+	if moving and not _was_moving:
+		_entry_eye = camera.global_position - at if _ready else -heading * 4.0 + Vector3.UP * 2.0
+		_entry_focus = _focus - at if _ready else heading * 3.0
+		_cup_seconds = 0.0
 	if _was_moving and not moving:
 		_land_seconds = LANDING_SECONDS
 		if motion.mode == RSGolfBall.Mode.HOLED:
@@ -161,27 +170,32 @@ func update(camera: Camera3D, surface: RSGolfSurface, at: Vector3, heading: Vect
 	_was_moving = moving
 	var eye := at - heading * (2.5 if putting else 4.0) + Vector3.UP * (0.8 if putting else 2.0)
 	var target := at + heading * (3.0 if putting else 5.0) + Vector3.UP * 0.32
-	if _cup_seconds > 0.0:
+	var blend := 1.0 - exp(-delta * 8.0) if _ready and delta > 0.0 else 1.0
+	if moving and trajectory != null:
+		var t := trajectory.display_tick(alpha)
+		var settle := smoothstep(0.0, minf(30.0, maxf(1.0, trajectory.length * 0.25)), t)
+		var end := motion.first_ground_tick if motion.first_ground_tick >= MIN_ORBIT_TICKS else trajectory.length
+		var orbit := not trajectory.rolling_start and end >= MIN_ORBIT_TICKS
+		var angle := TAU * smoothstep(0.0, maxf(1.0, end), t) if orbit else 0.0
+		var offset := -trajectory.heading.rotated(Vector3.UP, angle) * (6.0 if orbit else 2.7)
+		offset.y = 2.6 if orbit else 1.05
+		_exit_eye = _entry_eye.lerp(offset, settle)
+		eye = at + _exit_eye
+		target = at + _entry_focus * (1.0 - settle)
+		# Interpolate in the ball's frame. A world-space spring lags fast shots by metres.
+		blend = 1.0
+	elif _cup_seconds > 0.0:
 		eye = at - heading * 1.6 + Vector3.UP * 1.1
 		target = at
 		if golfer.is_finite() and golfer.distance_squared_to(at) <= CUP_AND_PLAYER_RANGE * CUP_AND_PLAYER_RANGE:
 			var portrait := golfer + Vector3.UP * 0.78
 			target = at.lerp(portrait, 0.44)
 			eye = target - heading * 2.8 + heading.cross(Vector3.UP) * 1.1 + Vector3.UP * 1.5
-	elif motion.mode == RSGolfBall.Mode.FLIGHT:
-		var travel := Vector3(motion.velocity.x, 0.0, motion.velocity.z)
-		var direction := travel.normalized() if travel.length_squared() > 0.25 else heading
-		var lead := clampf(travel.length() * 0.22, 4.0, 12.0)
-		eye = at - direction * (lead + 1.0) + Vector3.UP * 3.6
-		target = at + direction * lead * 0.5
-	elif _land_seconds > 0.0 or (motion.mode == RSGolfBall.Mode.ROLL and not putting):
-		eye = at + heading.cross(Vector3.UP) * 4.8 - heading * 2.0 + Vector3.UP * 2.0
+	elif _land_seconds > 0.0:
+		eye = at + _exit_eye
 		target = at
-		if RSSettings.camera_shake and _land_seconds > 0.0:
-			eye.y += sin(_land_seconds * 42.0) * _land_seconds * 0.07
 	_land_seconds = maxf(0.0, _land_seconds - delta)
 	_cup_seconds = maxf(0.0, _cup_seconds - delta)
-	var blend := 1.0 - exp(-delta * 8.0) if _ready and delta > 0.0 else 1.0
 	camera.global_position = _above(surface, camera.global_position.lerp(eye, blend))
 	_focus = _focus.lerp(target, blend)
 	if camera.global_position.distance_squared_to(_focus) > 0.000001:

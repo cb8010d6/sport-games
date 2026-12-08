@@ -44,6 +44,8 @@ static func draw_player(game: RSPartyGame, hud: Control, state: RSGolfState, hol
 		Vector2(text_x, baseline), 21.0 * k, RSUi.TEXT)
 	if not human:
 		return
+	if state.flying and state.trajectory != null and state.trajectory.length < 0 and state.trajectory.elapsed >= 15:
+		game.draw_pill(hud, RSLang.t("已触球，正在计算球路"), Vector2(size.x * 0.5, bottom - 60.0 * k), 18.0 * k, RSUi.ACCENT)
 	if ready:
 		var putting := state.stroke_mode == RSGolfShot.Mode.PUTT
 		var predicted := state.aim_preview.distance
@@ -58,11 +60,11 @@ static func draw_player(game: RSPartyGame, hud: Control, state: RSGolfState, hol
 			meter.size.x *= state.swing.power_preview
 			if meter.size.x > 0.0:
 				game.draw_box(hud, meter, RSUi.ACCENT)
-			var help := RSLang.t("正在确认挥动…") if state.swing.released() else RSLang.t("松开 B 击球 · C 取消")
+			var help := RSLang.t("后摆，再挥过球位 · C 取消")
 			game.draw_text(hud, help, Vector2(text_x, bottom), 16.0 * k, RSUi.TEXT_MUTED)
 		else:
-			var help := RSLang.t("A 选杆 · B 按住挥动 · C 切换打法") if state.stroke_mode == RSGolfShot.Mode.FULL \
-				else RSLang.t("B 按住挥动 · C 切换打法")
+			var help := RSLang.t("A 选杆 · 球位点按 B · C 切换打法") if state.stroke_mode == RSGolfShot.Mode.FULL \
+				else RSLang.t("球位点按 B · C 切换打法")
 			game.draw_text(hud, help, Vector2(text_x, bottom - 17.0 * k), 16.0 * k, RSUi.TEXT_MUTED)
 			game.draw_text(hud, RSLang.t("长按 D 对准旗杆"), Vector2(text_x, bottom + 2.0 * k), 16.0 * k, RSUi.TEXT_MUTED)
 	var prompt := state.notice if tick < state.notice_until else ""
@@ -70,23 +72,19 @@ static func draw_player(game: RSPartyGame, hud: Control, state: RSGolfState, hol
 		if state.guide == RSGolfState.Guide.AIM:
 			prompt = RSLang.t("先轻倾手柄，瞄准落点")
 		elif state.guide == RSGolfState.Guide.SWING:
-			prompt = RSLang.t("按住 B，后摆再向前挥，挥完松开")
+			prompt = RSLang.t("摆好击球姿势点按 B，再后摆挥回球位")
 	if not prompt.is_empty():
 		game.draw_pill(hud, prompt, Vector2(size.x * 0.5, bottom - 117.0 * k), 18.0 * k, RSUi.ACCENT)
 
 
 static func failure_text(reason: RSGolfSwing.Failure) -> String:
 	match reason:
-		RSGolfSwing.Failure.SHORT_HOLD:
-			return RSLang.t("按得太短，按住 B 再挥")
-		RSGolfSwing.Failure.NO_SWING:
-			return RSLang.t("没检测到向前挥动")
-		RSGolfSwing.Failure.EARLY_RELEASE:
-			return RSLang.t("松开太早，向前挥完再松开 B")
+		RSGolfSwing.Failure.MISSED:
+			return RSLang.t("杆头偏离了球位，摆好姿势再按 B")
+		RSGolfSwing.Failure.SLOW:
+			return RSLang.t("触球太慢，点按 B 再挥一次")
 		RSGolfSwing.Failure.STALE:
 			return RSLang.t("动作信号中断，请重新挥杆")
-		RSGolfSwing.Failure.HOLD_LIMIT:
-			return RSLang.t("按住太久，请松开 B 再试")
 		RSGolfSwing.Failure.CANCELLED:
 			return RSLang.t("挥杆已取消")
 		RSGolfSwing.Failure.NO_TARGET:

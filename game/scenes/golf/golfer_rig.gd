@@ -6,6 +6,7 @@ extends RSHumanRig
 
 enum Move { ADDRESS, BACKSWING, DELIVERY, FOLLOW_THROUGH, PUTT, WAIT, CELEBRATE, DISAPPOINTED }
 
+const FACE_CENTRE := Vector3(0.032, -0.85, 0.0) ## club-local centre of the striking face
 const IDLE_SECONDS := 2.6
 const CHEER_SECONDS := 0.96
 const MISS_SECONDS := 0.86
@@ -19,6 +20,7 @@ const AVATARS := [
 
 var avatar := 0
 var tint := Color.WHITE
+var _club_fit := Basis.IDENTITY
 var _cap := Node3D.new()
 var _club := Node3D.new()
 var _grip := Vector3.ZERO
@@ -103,6 +105,11 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 			shaft = shaft.lerp(Vector3(0.12, -0.76, -0.64), slump)
 			bend += 0.31 * slump
 			turn = -0.13 * slump
+	# At address the target is on a right-handed golfer's left. Local +X is takeaway.
+	if move <= Move.PUTT:
+		grip.x = -grip.x
+		shaft.x = -shaft.x
+		turn = -turn
 	grip.x *= side
 	shaft.x *= side
 	_grip = grip
@@ -110,6 +117,22 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 	_body_pose = Vector3(bend, turn * side, side)
 	_hips = Vector3(0.07 * turn * side, -0.075 * (1.0 + bend), 0.06 * bend)
 	_layout()
+	_club.basis = _frame(-_shaft, Vector3.RIGHT) * _club_fit
+
+
+func fit_at_address(ball: Vector3, putting: bool, left_handed: bool) -> void:
+	track_stroke(0.0, false, putting, left_handed)
+	var authored := _frame(-_shaft, Vector3.RIGHT)
+	var to_ball := authored.inverse() * (body.to_local(ball) - _club.position)
+	var length_scale := sqrt(maxf(0.0, to_ball.length_squared() - FACE_CENTRE.x * FACE_CENTRE.x)) / absf(FACE_CENTRE.y)
+	var scale_to_lie := Vector3(1.0, length_scale, 1.0)
+	var rotation := Quaternion((FACE_CENTRE * scale_to_lie).normalized(), to_ball.normalized())
+	_club_fit = Basis(rotation).scaled_local(scale_to_lie)
+	_club.basis = authored * _club_fit
+
+
+func face_position() -> Vector3:
+	return _club.to_global(FACE_CENTRE)
 
 
 func capture() -> Array[Vector3]:
@@ -138,6 +161,7 @@ func show_pose(frame: Array) -> void:
 	_body_pose = frame[2]
 	_hips = frame[3]
 	_layout()
+	_club.basis = _frame(-_shaft, Vector3.RIGHT) * _club_fit
 
 
 func _layout() -> void:
@@ -186,7 +210,7 @@ func _build_accessories() -> void:
 	_mesh(_club, shaft, metal, Vector3(0.0, -0.43, 0.0))
 	var club_head := BoxMesh.new()
 	club_head.size = Vector3(0.085, 0.027, 0.048)
-	_mesh(_club, club_head, metal, Vector3(0.032, -0.85, 0.0))
+	_mesh(_club, club_head, metal, FACE_CENTRE)
 
 
 static func _mesh(parent: Node3D, geometry: Mesh, material: Material, at: Vector3) -> void:

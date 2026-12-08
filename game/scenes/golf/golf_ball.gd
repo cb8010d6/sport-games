@@ -31,6 +31,7 @@ var velocity := Vector3.ZERO
 var spin := Vector3.ZERO
 var mode := Mode.REST
 var age_ticks := 0
+var first_ground_tick := -1 ## first incoming terrain contact of an airborne stroke
 var outcome := -1  ## RSGolfRules.Outcome, or -1 while the shot is active
 var _world: RSGolfWorld
 var _hit := RSGolfWorldHit.new()
@@ -40,6 +41,7 @@ var _normal := Vector3.UP
 var _settled_ticks := 0
 var _canopy := PackedByteArray()
 var _trunk := PackedByteArray()
+var _entered_trees := PackedInt32Array() ## only these IDs can need an exit check
 var _cup_locked := false
 var _previous_shot := Vector3.ZERO
 var _path := PackedVector3Array()
@@ -65,6 +67,8 @@ func reset(world: RSGolfWorld, at: Vector3) -> bool:
 	age_ticks = 0
 	_settled_ticks = 0
 	_path_count = 0
+	first_ground_tick = -1
+	_entered_trees.clear()
 	_canopy.resize(world.trees.size())
 	_trunk.resize(world.trees.size())
 	_canopy.fill(0)
@@ -81,10 +85,12 @@ func strike(initial_velocity: Vector3, initial_spin := Vector3.ZERO, rolling := 
 	spin = initial_spin
 	previous_position = position
 	_previous_shot = position
+	first_ground_tick = -1
 	mode = Mode.ROLL if rolling else Mode.FLIGHT
 	outcome = -1
 	age_ticks = 0
 	_settled_ticks = 0
+	_entered_trees.clear()
 	_canopy.fill(0)
 	_trunk.fill(0)
 	_cup_locked = false
@@ -155,6 +161,7 @@ func step() -> void:
 		elif _hit.kind == RSGolfWorldHit.Kind.OB:
 			_finish(RSGolfRules.Outcome.OB)
 		elif _hit.kind == RSGolfWorldHit.Kind.CANOPY:
+			_track_entry(_hit.feature_id)
 			_canopy[_hit.feature_id] = 1
 			velocity *= CANOPY_SPEED
 		else:
@@ -240,7 +247,10 @@ func _resolve_solid() -> void:
 			best = i
 	var terrain := false
 	for i in _hit.count:
-		terrain = terrain or _hit.solid_kinds[i] == RSGolfWorldHit.Kind.TERRAIN
+		if _hit.solid_kinds[i] == RSGolfWorldHit.Kind.TERRAIN:
+			terrain = true
+			if mode == Mode.FLIGHT and first_ground_tick < 0 and velocity.dot(_hit.normals[i]) < 0.0:
+				first_ground_tick = age_ticks
 	if best >= 0:
 		var bounce := 0.2
 		if _hit.solid_kinds[best] == RSGolfWorldHit.Kind.TERRAIN:
@@ -262,6 +272,7 @@ func _resolve_solid() -> void:
 		position += _hit.normals[i] * (clearance + _hit.depth)
 	for i in _hit.count:
 		if _hit.solid_kinds[i] == RSGolfWorldHit.Kind.TRUNK:
+			_track_entry(_hit.solid_ids[i])
 			_trunk[_hit.solid_ids[i]] = 1
 	if terrain and (best < 0 or -approach <= BOUNCE_SPEED):
 		mode = Mode.ROLL
@@ -271,12 +282,20 @@ func _resolve_solid() -> void:
 	_record()
 
 
+func _track_entry(i: int) -> void:
+	if _trunk[i] == 0 and _canopy[i] == 0:
+		_entered_trees.append(i)
+
+
 func _update_entries() -> void:
-	for i in _canopy.size():
+	for slot in range(_entered_trees.size() - 1, -1, -1):
+		var i := _entered_trees[slot]
 		if _canopy[i] != 0 and not _world.inside_canopy(i, position, RADIUS + _world.storage_clearance(position)):
 			_canopy[i] = 0
 		if _trunk[i] != 0 and not _world.inside_trunk(i, position, RADIUS + _world.storage_clearance(position)):
 			_trunk[i] = 0
+		if _canopy[i] == 0 and _trunk[i] == 0:
+			_entered_trees.remove_at(slot)
 	if _cup_locked:
 		var x := float(position.x) - _world.pin.x
 		var z := float(position.z) - _world.pin.z
