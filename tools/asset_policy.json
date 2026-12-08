@@ -9,6 +9,12 @@
   ],
   "documented": [
     {
+      "prefix": "docs/screenshots/golf-r2-",
+      "extensions": [".jpg"],
+      "license": "MIT AND CC0-1.0",
+      "evidence": "docs/screenshots/golf-r2-sources.md"
+    },
+    {
       "prefix": "docs/screenshots/ui-quality-pr93-",
       "license": "MIT AND CC0-1.0",
       "evidence": "docs/UI_QUALITY_93_REVIEW.md#原图与来源"
