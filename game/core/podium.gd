@@ -105,8 +105,11 @@ func present_places(places: PackedInt32Array) -> void:
 		if not enabled:
 			continue
 		var at := _local_spot(i)
-		(_blocks[i].mesh as BoxMesh).size = Vector3(_footprint.x, at.y + _buried, _footprint.y)
-		_blocks[i].position = Vector3(at.x, (at.y - _buried) * 0.5, at.z)
+		# The body ends inside the medal band so only the metal owns the top face.
+		var full_height := at.y + _buried
+		var body_height := full_height - minf(BAND_HEIGHT, full_height) * 0.5
+		(_blocks[i].mesh as BoxMesh).size = Vector3(_footprint.x, body_height, _footprint.y)
+		_blocks[i].position = Vector3(at.x, body_height * 0.5 - _buried, at.z)
 		(_bands[i].mesh as BoxMesh).size = Vector3(_footprint.x + TRIM_OVERHANG, BAND_HEIGHT, _footprint.y + TRIM_OVERHANG)
 		_bands[i].position = at - Vector3.UP * BAND_HEIGHT * 0.5
 		_bands[i].material_override = _trims[place - 1]
