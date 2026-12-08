@@ -1,8 +1,15 @@
 class_name RSGolferRig
 extends RSHumanRig
 ## The golfer faces the ball in body space. The shot travels across the player's stance.
+## The shared 58-09 pose data contains tennis gestures. Golf reactions retain the golf
+## rig's two-handed club targets and use procedural motion on its existing MPFB skeleton.
 
 enum Move { ADDRESS, BACKSWING, DELIVERY, FOLLOW_THROUGH, PUTT, WAIT, CELEBRATE, DISAPPOINTED }
+
+const FACE_CENTRE := Vector3(0.032, -0.85, 0.0) ## club-local centre of the striking face
+const IDLE_SECONDS := 2.6
+const CHEER_SECONDS := 0.96
+const MISS_SECONDS := 0.86
 
 const AVATARS := [
 	"res://assets/characters/golfer0.glb",
@@ -13,6 +20,7 @@ const AVATARS := [
 
 var avatar := 0
 var tint := Color.WHITE
+var _club_fit := Basis.IDENTITY
 var _cap := Node3D.new()
 var _club := Node3D.new()
 var _grip := Vector3.ZERO
@@ -54,7 +62,15 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 	var shaft := Vector3(0.05, -1.0, -0.30)
 	var bend := 0.22
 	var turn := 0.0
+	if move >= Move.WAIT:
+		grip = Vector3(0.12, shoulder - 0.47, -0.39)
+		shaft = Vector3(0.08, -1.0, -0.28)
+		bend = 0.07
 	match move:
+		Move.ADDRESS:
+			var breath := sin(TAU * t)
+			grip.y += 0.012 * breath
+			bend += 0.018 * breath
 		Move.BACKSWING:
 			grip += Vector3(-0.41, 0.57, 0.06) * t
 			shaft = shaft.lerp(Vector3(-0.82, 0.63, 0.38), t)
@@ -72,16 +88,28 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 			shaft.x += 0.58 * (t - 0.5)
 			bend = 0.35
 		Move.WAIT:
-			grip = Vector3(0.29, shoulder - 0.49, -0.16)
-			bend = 0.04
+			var sway := sin(TAU * t)
+			var breath := sin(TAU * t + PI * 0.25)
+			grip += Vector3(0.036 * sway, 0.024 * breath, -0.015 * sway)
+			bend += 0.034 * breath
+			turn = 0.10 * sway
 		Move.CELEBRATE:
-			grip = Vector3(0.29, shoulder - 0.49 + t * 0.71, -0.18)
-			shaft = Vector3(0.17, 0.94, 0.16)
-			bend = -0.07 * t
-			turn = 0.27 * t
+			var lift := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.57, 1.0, t))
+			grip += Vector3(0.06, 0.40, -0.10) * lift
+			shaft = shaft.lerp(Vector3(0.20, -0.27, -0.95), lift)
+			bend -= 0.13 * lift
+			turn = 0.28 * lift
 		Move.DISAPPOINTED:
-			grip = Vector3(0.19, shoulder - 0.48 - t * 0.10, -0.19)
-			bend = 0.32 * t
+			var slump := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.52, 1.0, t))
+			grip += Vector3(-0.06, -0.085, -0.055) * slump
+			shaft = shaft.lerp(Vector3(0.12, -0.76, -0.64), slump)
+			bend += 0.31 * slump
+			turn = -0.13 * slump
+	# At address the target is on a right-handed golfer's left. Local +X is takeaway.
+	if move <= Move.PUTT:
+		grip.x = -grip.x
+		shaft.x = -shaft.x
+		turn = -turn
 	grip.x *= side
 	shaft.x *= side
 	_grip = grip
@@ -89,10 +117,41 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 	_body_pose = Vector3(bend, turn * side, side)
 	_hips = Vector3(0.07 * turn * side, -0.075 * (1.0 + bend), 0.06 * bend)
 	_layout()
+	_club.basis = _frame(-_shaft, Vector3.RIGHT) * _club_fit
+
+
+func fit_at_address(ball: Vector3, putting: bool, left_handed: bool) -> void:
+	track_stroke(0.0, false, putting, left_handed)
+	var authored := _frame(-_shaft, Vector3.RIGHT)
+	var to_ball := authored.inverse() * (body.to_local(ball) - _club.position)
+	var length_scale := sqrt(maxf(0.0, to_ball.length_squared() - FACE_CENTRE.x * FACE_CENTRE.x)) / absf(FACE_CENTRE.y)
+	var scale_to_lie := Vector3(1.0, length_scale, 1.0)
+	var rotation := Quaternion((FACE_CENTRE * scale_to_lie).normalized(), to_ball.normalized())
+	_club_fit = Basis(rotation).scaled_local(scale_to_lie)
+	_club.basis = authored * _club_fit
+
+
+func face_position() -> Vector3:
+	return _club.to_global(FACE_CENTRE)
 
 
 func capture() -> Array[Vector3]:
 	return [_grip, _shaft, _body_pose, _hips]
+
+
+func track_stroke(arc: float, delivering: bool, putting: bool, left_handed: bool) -> void:
+	if putting:
+		pose(Move.PUTT, (arc + 1.0) * 0.5, left_handed)
+	elif arc > 0.0:
+		pose(Move.FOLLOW_THROUGH, arc, left_handed)
+	elif delivering:
+		pose(Move.DELIVERY, 1.0 + arc, left_handed)
+	else:
+		pose(Move.BACKSWING, -arc, left_handed)
+
+
+static func reaction_seconds(move: Move) -> float:
+	return CHEER_SECONDS if move == Move.CELEBRATE else MISS_SECONDS
 
 
 func show_pose(frame: Array) -> void:
@@ -102,6 +161,7 @@ func show_pose(frame: Array) -> void:
 	_body_pose = frame[2]
 	_hips = frame[3]
 	_layout()
+	_club.basis = _frame(-_shaft, Vector3.RIGHT) * _club_fit
 
 
 func _layout() -> void:
@@ -150,7 +210,7 @@ func _build_accessories() -> void:
 	_mesh(_club, shaft, metal, Vector3(0.0, -0.43, 0.0))
 	var club_head := BoxMesh.new()
 	club_head.size = Vector3(0.085, 0.027, 0.048)
-	_mesh(_club, club_head, metal, Vector3(0.032, -0.85, 0.0))
+	_mesh(_club, club_head, metal, FACE_CENTRE)
 
 
 static func _mesh(parent: Node3D, geometry: Mesh, material: Material, at: Vector3) -> void:

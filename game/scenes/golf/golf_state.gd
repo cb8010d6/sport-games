@@ -177,6 +177,7 @@ class Visual extends RefCounted:
 		ring.queue_free()
 
 const REACHES := RSGolfShot.REACHES
+enum Guide { AIM, SWING, DONE }
 
 var rules := RSGolfRules.new()
 var events: Array[RSGolfRules.Event] = []  ## reused at 120 Hz; entries exist only on contact
@@ -187,9 +188,20 @@ var replay := RSGolfReplay.new()
 var bot := RSGolfBot.new()
 var stance := Vector3.ZERO
 var putting_stroke := false
+var follow_start := 0.0
+var reaction_move := RSGolferRig.Move.WAIT
+var reaction_at := -1.0
 var camera := RSGolfCamera.new()
 var swing := RSGolfSwing.new()
 var stick := RSTiltStick.new()
+var aim_preview := RSGolfAimPreview.new()
+var filtered_axes := Vector2.ZERO
+var aim_waiting := false
+var aim_quiet := 0.0
+var guide := Guide.AIM
+var guide_progress := 0.0
+var notice := ""
+var notice_until := 0
 var heading := Vector3.FORWARD
 var target_distance := 0.0
 var club := 0
@@ -198,6 +210,9 @@ var human_shot := Vector3.ZERO
 var motion := RSGolfBall.new()
 var position: Vector3:
 	get:
+		# Rules and replay use the hole clock even while the picture is held at impact.
+		if trajectory != null and motion.active():
+			return trajectory.position_at(trajectory.elapsed)
 		return motion.position
 var armed := false
 var requested := false
@@ -210,6 +225,8 @@ var done: bool:
 	get:
 		return rules.finished()
 var _world: RSGolfWorld
+var planning_budget := RSGolfTrajectory.TICK_BUDGET_USEC ## share of one game tick, microseconds
+var trajectory: RSGolfTrajectory
 var _aim := RSGolfShot.new()
 var _command_seq := 0
 var _command: RSGolfRules.StrokeKey
@@ -222,16 +239,21 @@ func reset(pars: PackedInt32Array, slot: int) -> void:
 	events.clear()
 	reach_index = 2
 	motion.freeze()
+	trajectory = null
 	replay.clear()
 	bot_ticks = 0
 	_command_seq = 0
 	_shot = null
+	clear_reaction()
+	guide = Guide.AIM
+	guide_progress = 0.0
 
 
 func start_hole(index: int, tee: Vector3, world: RSGolfWorld) -> bool:
 	if not rules.start_hole(index):
 		return false
 	_world = world
+	trajectory = null
 	if not motion.reset(world, tee):
 		return false
 	cancel_input()
@@ -239,7 +261,28 @@ func start_hole(index: int, tee: Vector3, world: RSGolfWorld) -> bool:
 	replay.discard()
 	bot_ticks = 0
 	_shot = null
+	clear_reaction()
+	aim_preview.invalidate()
+	filtered_axes = Vector2.ZERO
+	notice = ""
+	notice_until = 0
 	return true
+
+
+func start_reaction(move: RSGolferRig.Move, at: float) -> void:
+	reaction_move = move
+	reaction_at = at
+
+
+func clear_reaction() -> void:
+	reaction_move = RSGolferRig.Move.WAIT
+	reaction_at = -1.0
+
+
+func reaction_progress(at: float) -> float:
+	if reaction_at < 0.0:
+		return 1.0
+	return clampf((at - reaction_at) / RSGolferRig.reaction_seconds(reaction_move), 0.0, 1.0)
 
 
 func arm(at_tick: int) -> void:
@@ -270,7 +313,7 @@ func launch(target: Vector3, bot_putt := false) -> bool:
 	requested = false
 	var manual := human_shot.x > 0.0
 	var aimed := _aim.aim(_world, position, target, club if manual else reach_index,
-		stroke_mode if manual else (RSGolfShot.Mode.PUTT if bot_putt else -1), human_shot.z)
+		stroke_mode if manual else (RSGolfShot.Mode.PUTT if bot_putt else -1), human_shot.z, manual)
 	human_shot = Vector3.ZERO
 	if not aimed:
 		_command = null
@@ -281,6 +324,9 @@ func launch(target: Vector3, bot_putt := false) -> bool:
 		return false
 	if not motion.strike(_aim.velocity, _aim.spin, _aim.rolling):
 		return false
+	if trajectory == null:
+		trajectory = RSGolfTrajectory.new()
+	trajectory.begin(motion)
 	bot_ticks = 0
 	return true
 
@@ -289,26 +335,29 @@ func advance_tick(next_tick: int) -> void:
 	events.clear()
 	if not flying or done:
 		return
-	motion.step()
+	trajectory.advance(motion, planning_budget)
 	if motion.outcome >= 0:
 		events.append(RSGolfRules.Event.new(_shot, motion.outcome, next_tick))
 
 
 func after_tick() -> void:
 	if done:
+		if flying and trajectory != null:
+			trajectory.stop_at_elapsed(motion)
 		motion.freeze()
 		cancel_input()
 	elif rules.recovery != RSGolfRules.Recovery.NONE:
 		var water := rules.recovery == RSGolfRules.Recovery.WATER_BACKTRACK
 		var recovery := motion.recovery_position(water)
 		if recovery.is_finite() and rules.complete_drop(_shot):
-			motion.reset(_world, recovery)
+			place_at(recovery)
 			bot_ticks = 0
 
 
 func place_at(point: Vector3) -> bool:
+	trajectory = null
 	return motion.reset(_world, point)
 
 
 func render_position(alpha: float) -> Vector3:
-	return motion.previous_position.lerp(position, clampf(alpha, 0.0, 1.0)) if flying else position
+	return trajectory.position_at(trajectory.display_tick(alpha)) if flying and trajectory != null else position

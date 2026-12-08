@@ -274,7 +274,9 @@ func _state_deadline() -> void:
 		state.request(start_tick)
 		_check(state.launch(Vector3.ZERO), "deadline shot consumes an actual command")
 		# Exact flat initial speed yields entry after three unchanged physical steps.
-		state.motion.velocity = Vector3.RIGHT
+		state.motion.reset(world, Vector3(-0.05, 0, 0))
+		state.motion.strike(Vector3.RIGHT, Vector3.ZERO, true)
+		state.trajectory.begin(state.motion)
 		for tick in range(start_tick + 1, RSGolfRules.HOLE_TICKS + 1):
 			state.advance_tick(tick)
 			state.rules.resolve_tick(tick, state.events)
