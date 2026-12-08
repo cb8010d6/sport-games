@@ -4,15 +4,16 @@ extends RSHumanRig
 
 enum Move { ADDRESS, BACKSWING, DELIVERY, FOLLOW_THROUGH, PUTT, WAIT, CELEBRATE, DISAPPOINTED }
 
-const PALM_FRACTION := 0.85  ## toward the middle knuckle from the wrist
-const UPPER_GRIP := -0.035   ## signed metres along the shaft from the swing's grip point
-const LOWER_GRIP := 0.07
 const AVATARS := [
 	"res://assets/characters/golfer0.glb",
 	"res://assets/characters/golfer1.glb",
 	"res://assets/characters/golfer2.glb",
 	"res://assets/characters/golfer3.glb",
 ]
+
+const PALM_FRACTION := 0.85  ## toward the middle knuckle from the wrist
+const UPPER_GRIP := -0.035   ## signed metres along the shaft from the swing's grip point
+const LOWER_GRIP := 0.07
 
 var avatar := 0
 var tint := Color.WHITE

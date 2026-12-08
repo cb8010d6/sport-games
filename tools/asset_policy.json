@@ -96,6 +96,12 @@
       "evidence": "game/assets/shared/CREDITS.md"
     },
     {
+      "prefix": "docs/screenshots/character-joints-poses.jpg",
+      "extensions": [".jpg"],
+      "license": "MIT AND CC0-1.0",
+      "evidence": "game/assets/shared/characters/outfits/CREDITS.md#关节对比图"
+    },
+    {
       "prefix": "game/assets/polyhaven/",
       "license": "CC0-1.0",
       "evidence": "game/assets/polyhaven/CREDITS.md"

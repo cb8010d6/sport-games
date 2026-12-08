@@ -19,3 +19,7 @@
   输入全为 CC0 的记 `CC0-1.0`；含项目原创几何 / 着色器的记 `MIT AND CC0-1.0`，并在
   `tools/asset_policy.json` 里为这个目录加一条更窄的前缀规则（放在 `game/assets/shared/` 之前）。
 - 不收 CC-BY / CC-BY-SA / “royalty free” / 来源不明的素材，不含真实商标。
+
+## 关节对比图
+
+对比图由 Godot 4.7.2 在相同灯光、机位和挥杆进度下渲染，两行使用同一组已发行的高尔夫角色模型。改前为 `dev` 的 `119a00b` 关节实现。图中角色来自 MakeHuman CC0 素材，姿态代码与图版排版采用 MIT，使用项目自带字体。 [前后对比](../../../../../docs/screenshots/character-joints-poses.jpg) · [人物素材来源](../../../../../docs/THIRD_PARTY.md#makehuman-characters) · [字体来源](../../../fonts/CREDITS.md)
