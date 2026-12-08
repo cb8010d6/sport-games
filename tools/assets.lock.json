@@ -3433,6 +3433,652 @@
       "bytes": 6194953,
       "sha256": "5fd42baf06224086cb9afcb2f7a3b9f26feddd719bf1f9aed65ec49c586e7ff9",
       "downloadSha256": "5fd42baf06224086cb9afcb2f7a3b9f26feddd719bf1f9aed65ec49c586e7ff9"
+    },
+    {
+      "path": "game/assets/polyhaven/models/security_light/textures/security_light_arm_2k.jpg",
+      "asset": "security_light",
+      "sourcePage": "https://polyhaven.com/a/security_light",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/security_light_arm_2k.jpg"
+      ],
+      "bytes": 3093308,
+      "sha256": "a623eac2ff007f82d7169d92e3082b96fa42e4de7c52ab838d691bea3fd99f79",
+      "downloadSha256": "a623eac2ff007f82d7169d92e3082b96fa42e4de7c52ab838d691bea3fd99f79",
+      "purpose": "#58 58-10 A3 室外灯塔灯头"
+    },
+    {
+      "path": "game/assets/polyhaven/models/security_light/security_light.bin",
+      "asset": "security_light",
+      "sourcePage": "https://polyhaven.com/a/security_light",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "security_light.bin"
+      ],
+      "bytes": 141352,
+      "sha256": "3d45d473d7ad4ace4ce93790db96dd7d6decbd0180b59a7a2774c690594e70e2",
+      "downloadSha256": "3d45d473d7ad4ace4ce93790db96dd7d6decbd0180b59a7a2774c690594e70e2",
+      "purpose": "#58 58-10 A3 室外灯塔灯头"
+    },
+    {
+      "path": "game/assets/polyhaven/models/security_light/textures/security_light_nor_gl_2k.jpg",
+      "asset": "security_light",
+      "sourcePage": "https://polyhaven.com/a/security_light",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/security_light_nor_gl_2k.jpg"
+      ],
+      "bytes": 3200575,
+      "sha256": "baa20be910129ece0ec45c094f03fa640484503bdfa379020d964fee27b00872",
+      "downloadSha256": "baa20be910129ece0ec45c094f03fa640484503bdfa379020d964fee27b00872",
+      "purpose": "#58 58-10 A3 室外灯塔灯头"
+    },
+    {
+      "path": "game/assets/polyhaven/models/security_light/textures/security_light_diff_2k.jpg",
+      "asset": "security_light",
+      "sourcePage": "https://polyhaven.com/a/security_light",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/security_light_diff_2k.jpg"
+      ],
+      "bytes": 2043804,
+      "sha256": "96e01b5a97922442db08fbbb970b129ede9913f43b5d290a611b9a31e529c6c5",
+      "downloadSha256": "96e01b5a97922442db08fbbb970b129ede9913f43b5d290a611b9a31e529c6c5",
+      "purpose": "#58 58-10 A3 室外灯塔灯头"
+    },
+    {
+      "path": "game/assets/polyhaven/models/mounted_fluorescent_lights/textures/mounted_fluorescent_lights_nor_gl_2k.jpg",
+      "asset": "mounted_fluorescent_lights",
+      "sourcePage": "https://polyhaven.com/a/mounted_fluorescent_lights",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/mounted_fluorescent_lights_nor_gl_2k.jpg"
+      ],
+      "bytes": 772169,
+      "sha256": "e64a97826f538b4136bcf37851b85e75d6864c3e3f1cc195bb2b93e200def731",
+      "downloadSha256": "e64a97826f538b4136bcf37851b85e75d6864c3e3f1cc195bb2b93e200def731",
+      "purpose": "#58 58-10 A3 室内场馆顶灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/mounted_fluorescent_lights/textures/mounted_fluorescent_lights_diff_2k.jpg",
+      "asset": "mounted_fluorescent_lights",
+      "sourcePage": "https://polyhaven.com/a/mounted_fluorescent_lights",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/mounted_fluorescent_lights_diff_2k.jpg"
+      ],
+      "bytes": 1176268,
+      "sha256": "b519a5b02cf7b220dff62b50862e98f5cfa15483158ca09845a75f73f828cfcd",
+      "downloadSha256": "b519a5b02cf7b220dff62b50862e98f5cfa15483158ca09845a75f73f828cfcd",
+      "purpose": "#58 58-10 A3 室内场馆顶灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/mounted_fluorescent_lights/textures/mounted_fluorescent_lights_arm_2k.jpg",
+      "asset": "mounted_fluorescent_lights",
+      "sourcePage": "https://polyhaven.com/a/mounted_fluorescent_lights",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/mounted_fluorescent_lights_arm_2k.jpg"
+      ],
+      "bytes": 2442201,
+      "sha256": "521e6afd5297234f4a23ea9c61506745c9b7c74f06510857636e863dd2ed7d32",
+      "downloadSha256": "521e6afd5297234f4a23ea9c61506745c9b7c74f06510857636e863dd2ed7d32",
+      "purpose": "#58 58-10 A3 室内场馆顶灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/mounted_fluorescent_lights/textures/mounted_fluorescent_lights_emission_2k.jpg",
+      "asset": "mounted_fluorescent_lights",
+      "sourcePage": "https://polyhaven.com/a/mounted_fluorescent_lights",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/mounted_fluorescent_lights_emission_2k.jpg"
+      ],
+      "bytes": 204959,
+      "sha256": "8f19530ed341bd219f87d4561b5575bb78cc879eac5390b7b95d86605862ebb4",
+      "downloadSha256": "8f19530ed341bd219f87d4561b5575bb78cc879eac5390b7b95d86605862ebb4",
+      "purpose": "#58 58-10 A3 室内场馆顶灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/mounted_fluorescent_lights/mounted_fluorescent_lights.bin",
+      "asset": "mounted_fluorescent_lights",
+      "sourcePage": "https://polyhaven.com/a/mounted_fluorescent_lights",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "mounted_fluorescent_lights.bin"
+      ],
+      "bytes": 551720,
+      "sha256": "587851c1b4e09e4cf3438f3d8bb084d4591f6be3a7bb1b4324b84af97b3c5f03",
+      "downloadSha256": "587851c1b4e09e4cf3438f3d8bb084d4591f6be3a7bb1b4324b84af97b3c5f03",
+      "purpose": "#58 58-10 A3 室内场馆顶灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/hanging_industrial_lamp/textures/hanging_industrial_lamp_emissive_2k.jpg",
+      "asset": "hanging_industrial_lamp",
+      "sourcePage": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/hanging_industrial_lamp_emissive_2k.jpg"
+      ],
+      "bytes": 129864,
+      "sha256": "5ae69e4060495a429b43cd49180b3fcc7d4402e6fe672d0e04691185885b8685",
+      "downloadSha256": "5ae69e4060495a429b43cd49180b3fcc7d4402e6fe672d0e04691185885b8685",
+      "purpose": "#58 58-10 A3 拳台吊灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/hanging_industrial_lamp/textures/hanging_industrial_lamp_nor_gl_2k.jpg",
+      "asset": "hanging_industrial_lamp",
+      "sourcePage": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/hanging_industrial_lamp_nor_gl_2k.jpg"
+      ],
+      "bytes": 3184982,
+      "sha256": "eb5196dd618ae777d0cb163ad8ab0e1bcd9b18c44253064ad0f1d3ebf86fd784",
+      "downloadSha256": "eb5196dd618ae777d0cb163ad8ab0e1bcd9b18c44253064ad0f1d3ebf86fd784",
+      "purpose": "#58 58-10 A3 拳台吊灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/hanging_industrial_lamp/textures/hanging_industrial_lamp_diff_2k.jpg",
+      "asset": "hanging_industrial_lamp",
+      "sourcePage": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/hanging_industrial_lamp_diff_2k.jpg"
+      ],
+      "bytes": 2822561,
+      "sha256": "cdee2c7c2af9d46f4ff4eac94ffacbe63b64ead655655355c1b9bca28045dfff",
+      "downloadSha256": "cdee2c7c2af9d46f4ff4eac94ffacbe63b64ead655655355c1b9bca28045dfff",
+      "purpose": "#58 58-10 A3 拳台吊灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/hanging_industrial_lamp/textures/hanging_industrial_lamp_arm_2k.jpg",
+      "asset": "hanging_industrial_lamp",
+      "sourcePage": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/hanging_industrial_lamp_arm_2k.jpg"
+      ],
+      "bytes": 3131470,
+      "sha256": "71ced5d117238513bf17015d6e987501e6491828f107da21e57ff05e0cf905ec",
+      "downloadSha256": "71ced5d117238513bf17015d6e987501e6491828f107da21e57ff05e0cf905ec",
+      "purpose": "#58 58-10 A3 拳台吊灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/hanging_industrial_lamp/textures/hanging_industrial_lamp_glass_nor_gl_2k.jpg",
+      "asset": "hanging_industrial_lamp",
+      "sourcePage": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/hanging_industrial_lamp_glass_nor_gl_2k.jpg"
+      ],
+      "bytes": 2355589,
+      "sha256": "0f5ad2e149c5ca34606521904dbdd9b7368bbb8e0ebd61d8af76f4e300b3ac61",
+      "downloadSha256": "0f5ad2e149c5ca34606521904dbdd9b7368bbb8e0ebd61d8af76f4e300b3ac61",
+      "purpose": "#58 58-10 A3 拳台吊灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/hanging_industrial_lamp/hanging_industrial_lamp.bin",
+      "asset": "hanging_industrial_lamp",
+      "sourcePage": "https://polyhaven.com/a/hanging_industrial_lamp",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "hanging_industrial_lamp.bin"
+      ],
+      "bytes": 344252,
+      "sha256": "12e8293535e816f1e8bebc94e95da092599909d3c1b9b6cc7384d90307db06ca",
+      "downloadSha256": "12e8293535e816f1e8bebc94e95da092599909d3c1b9b6cc7384d90307db06ca",
+      "purpose": "#58 58-10 A3 拳台吊灯"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures/modular_chainlink_fence_wire_nor_gl_2k.jpg",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/modular_chainlink_fence_wire_nor_gl_2k.jpg"
+      ],
+      "bytes": 1882329,
+      "sha256": "a1b853c5639319d10493aba0e04b67e39186ea5fd98ffde49df6093d29ce4cc0",
+      "downloadSha256": "a1b853c5639319d10493aba0e04b67e39186ea5fd98ffde49df6093d29ce4cc0",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/modular_chainlink_fence.bin",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "modular_chainlink_fence.bin"
+      ],
+      "bytes": 3168016,
+      "sha256": "be9ea1817089fd35b0927a8271358f6abd2ec80b306a085de435613d936fcb9a",
+      "downloadSha256": "be9ea1817089fd35b0927a8271358f6abd2ec80b306a085de435613d936fcb9a",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures/modular_chainlink_fence_wire_arm_2k.jpg",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/modular_chainlink_fence_wire_arm_2k.jpg"
+      ],
+      "bytes": 2082073,
+      "sha256": "d3e8f0ac72d9177f442d6e2906537f5b4166e50a2dbf74cae9349e7724da2a54",
+      "downloadSha256": "d3e8f0ac72d9177f442d6e2906537f5b4166e50a2dbf74cae9349e7724da2a54",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures/modular_chainlink_fence_posts_arm_2k.jpg",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/modular_chainlink_fence_posts_arm_2k.jpg"
+      ],
+      "bytes": 3004035,
+      "sha256": "54da8887d80d86057e1b94818e374515ae8ee585cfe2a0f5351ed45826a14891",
+      "downloadSha256": "54da8887d80d86057e1b94818e374515ae8ee585cfe2a0f5351ed45826a14891",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures/modular_chainlink_fence_wire_diff_2k.jpg",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/modular_chainlink_fence_wire_diff_2k.jpg"
+      ],
+      "bytes": 1746959,
+      "sha256": "6d4906f5676f32f53a5089915d5272340d9a33c52659bbdcf7104ab80e830307",
+      "downloadSha256": "6d4906f5676f32f53a5089915d5272340d9a33c52659bbdcf7104ab80e830307",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures/modular_chainlink_fence_posts_diff_2k.jpg",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/modular_chainlink_fence_posts_diff_2k.jpg"
+      ],
+      "bytes": 2425889,
+      "sha256": "f710dbfd637feb60e69a1c24e04fd6cd03e67684e31511fa5c907929d230c122",
+      "downloadSha256": "f710dbfd637feb60e69a1c24e04fd6cd03e67684e31511fa5c907929d230c122",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/modular_chainlink_fence/textures/modular_chainlink_fence_posts_nor_gl_2k.jpg",
+      "asset": "modular_chainlink_fence",
+      "sourcePage": "https://polyhaven.com/a/modular_chainlink_fence",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/modular_chainlink_fence_posts_nor_gl_2k.jpg"
+      ],
+      "bytes": 1869713,
+      "sha256": "36e6f6c16e13dad18224b1c97a8dd388fd7519b3ee29cff901bd3bdfc206d5d8",
+      "downloadSha256": "36e6f6c16e13dad18224b1c97a8dd388fd7519b3ee29cff901bd3bdfc206d5d8",
+      "purpose": "#58 58-10 A6 近处网围栏直段"
+    },
+    {
+      "path": "game/assets/polyhaven/models/metal_stool_02/textures/metal_stool_02_nor_gl_2k.jpg",
+      "asset": "metal_stool_02",
+      "sourcePage": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/metal_stool_02_nor_gl_2k.jpg"
+      ],
+      "bytes": 3292853,
+      "sha256": "66a0a7ef49bf1dc88747487e206827e3c816ea37d27e83a1fd345afa18fdf5f6",
+      "downloadSha256": "66a0a7ef49bf1dc88747487e206827e3c816ea37d27e83a1fd345afa18fdf5f6",
+      "purpose": "#58 58-10 A7 拳击角落凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/metal_stool_02/textures/metal_stool_02_diff_2k.jpg",
+      "asset": "metal_stool_02",
+      "sourcePage": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/metal_stool_02_diff_2k.jpg"
+      ],
+      "bytes": 3009886,
+      "sha256": "2f44542084e11ab5105a6d5ff2c0d1e2c7ff67b089c37b45da0508cccf1400e1",
+      "downloadSha256": "2f44542084e11ab5105a6d5ff2c0d1e2c7ff67b089c37b45da0508cccf1400e1",
+      "purpose": "#58 58-10 A7 拳击角落凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/metal_stool_02/textures/metal_stool_02_arm_2k.jpg",
+      "asset": "metal_stool_02",
+      "sourcePage": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/metal_stool_02_arm_2k.jpg"
+      ],
+      "bytes": 3249581,
+      "sha256": "179c6a64e33c42ff3f165808bf1d6cb1fda8b6597e419ad3ca8e1e57cd0bfb33",
+      "downloadSha256": "179c6a64e33c42ff3f165808bf1d6cb1fda8b6597e419ad3ca8e1e57cd0bfb33",
+      "purpose": "#58 58-10 A7 拳击角落凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/metal_stool_02/metal_stool_02.bin",
+      "asset": "metal_stool_02",
+      "sourcePage": "https://polyhaven.com/a/metal_stool_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "metal_stool_02.bin"
+      ],
+      "bytes": 182872,
+      "sha256": "17127317d391eb90ce3446739463b1067cc490210db821769b7a46bd1ff02e1c",
+      "downloadSha256": "17127317d391eb90ce3446739463b1067cc490210db821769b7a46bd1ff02e1c",
+      "purpose": "#58 58-10 A7 拳击角落凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/folding_wooden_stool/textures/folding_wooden_stool_nor_gl_2k.jpg",
+      "asset": "folding_wooden_stool",
+      "sourcePage": "https://polyhaven.com/a/folding_wooden_stool",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/folding_wooden_stool_nor_gl_2k.jpg"
+      ],
+      "bytes": 3043203,
+      "sha256": "63bd128ebb79bc2e75fbc334a31086c7cda2257d7425f2ef8abfafc87521a815",
+      "downloadSha256": "63bd128ebb79bc2e75fbc334a31086c7cda2257d7425f2ef8abfafc87521a815",
+      "purpose": "#58 58-10 A7 场边折凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/folding_wooden_stool/textures/folding_wooden_stool_diff_2k.jpg",
+      "asset": "folding_wooden_stool",
+      "sourcePage": "https://polyhaven.com/a/folding_wooden_stool",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/folding_wooden_stool_diff_2k.jpg"
+      ],
+      "bytes": 2406740,
+      "sha256": "2f66fd97c9db562df16efc3f2f51e388a297d988c1b2737ce9880e96f127e98f",
+      "downloadSha256": "2f66fd97c9db562df16efc3f2f51e388a297d988c1b2737ce9880e96f127e98f",
+      "purpose": "#58 58-10 A7 场边折凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/folding_wooden_stool/folding_wooden_stool.bin",
+      "asset": "folding_wooden_stool",
+      "sourcePage": "https://polyhaven.com/a/folding_wooden_stool",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "folding_wooden_stool.bin"
+      ],
+      "bytes": 193016,
+      "sha256": "84fcfeea3355ff011b9e821691fca04110705cfddba8b8617db868b4c33864fa",
+      "downloadSha256": "84fcfeea3355ff011b9e821691fca04110705cfddba8b8617db868b4c33864fa",
+      "purpose": "#58 58-10 A7 场边折凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/folding_wooden_stool/textures/folding_wooden_stool_arm_2k.jpg",
+      "asset": "folding_wooden_stool",
+      "sourcePage": "https://polyhaven.com/a/folding_wooden_stool",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/folding_wooden_stool_arm_2k.jpg"
+      ],
+      "bytes": 2455054,
+      "sha256": "655151557db44c1fde811ebd17243ffd529de8b339d636ee681e19114a06a2a7",
+      "downloadSha256": "655151557db44c1fde811ebd17243ffd529de8b339d636ee681e19114a06a2a7",
+      "purpose": "#58 58-10 A7 场边折凳"
+    },
+    {
+      "path": "game/assets/polyhaven/models/painted_wooden_bench/textures/painted_wooden_bench_arm_2k.jpg",
+      "asset": "painted_wooden_bench",
+      "sourcePage": "https://polyhaven.com/a/painted_wooden_bench",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/painted_wooden_bench_arm_2k.jpg"
+      ],
+      "bytes": 2232819,
+      "sha256": "fb51834034b251cba6b37387ca962fbf4181a0d63a5c747a3aa7460903582ed8",
+      "downloadSha256": "fb51834034b251cba6b37387ca962fbf4181a0d63a5c747a3aa7460903582ed8",
+      "purpose": "#58 58-10 A7 球员长椅"
+    },
+    {
+      "path": "game/assets/polyhaven/models/painted_wooden_bench/textures/painted_wooden_bench_nor_gl_2k.jpg",
+      "asset": "painted_wooden_bench",
+      "sourcePage": "https://polyhaven.com/a/painted_wooden_bench",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/painted_wooden_bench_nor_gl_2k.jpg"
+      ],
+      "bytes": 3522953,
+      "sha256": "bb1992b136c436feb585fca9731d9e8f26e7397ed45a7e93efd1e5f6f68e3d36",
+      "downloadSha256": "bb1992b136c436feb585fca9731d9e8f26e7397ed45a7e93efd1e5f6f68e3d36",
+      "purpose": "#58 58-10 A7 球员长椅"
+    },
+    {
+      "path": "game/assets/polyhaven/models/painted_wooden_bench/textures/painted_wooden_bench_diff_2k.jpg",
+      "asset": "painted_wooden_bench",
+      "sourcePage": "https://polyhaven.com/a/painted_wooden_bench",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/painted_wooden_bench_diff_2k.jpg"
+      ],
+      "bytes": 2210706,
+      "sha256": "1a0d4439212e01daad3437511defd9551db16f4d076129a73d5d6b2028b9cc57",
+      "downloadSha256": "1a0d4439212e01daad3437511defd9551db16f4d076129a73d5d6b2028b9cc57",
+      "purpose": "#58 58-10 A7 球员长椅"
+    },
+    {
+      "path": "game/assets/polyhaven/models/painted_wooden_bench/painted_wooden_bench.bin",
+      "asset": "painted_wooden_bench",
+      "sourcePage": "https://polyhaven.com/a/painted_wooden_bench",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "painted_wooden_bench.bin"
+      ],
+      "bytes": 25444,
+      "sha256": "5799bcb20924105cccd6424de8cdb8e67eb57fddc19c395befeac634a7b2e013",
+      "downloadSha256": "5799bcb20924105cccd6424de8cdb8e67eb57fddc19c395befeac634a7b2e013",
+      "purpose": "#58 58-10 A7 球员长椅"
+    },
+    {
+      "path": "game/assets/polyhaven/models/plastic_crate_02/textures/plastic_crate_02_nor_gl_2k.jpg",
+      "asset": "plastic_crate_02",
+      "sourcePage": "https://polyhaven.com/a/plastic_crate_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/plastic_crate_02_nor_gl_2k.jpg"
+      ],
+      "bytes": 1643651,
+      "sha256": "6cec50295c73421eb6d170a5cc277d4cbf037715dfe098ab76206cd3e3df3da4",
+      "downloadSha256": "6cec50295c73421eb6d170a5cc277d4cbf037715dfe098ab76206cd3e3df3da4",
+      "purpose": "#58 58-10 A7 球筐"
+    },
+    {
+      "path": "game/assets/polyhaven/models/plastic_crate_02/textures/plastic_crate_02_diff_2k.jpg",
+      "asset": "plastic_crate_02",
+      "sourcePage": "https://polyhaven.com/a/plastic_crate_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/plastic_crate_02_diff_2k.jpg"
+      ],
+      "bytes": 1536549,
+      "sha256": "b994b677d3d91c2e40d02e9a38a3bd4a593138dc8325e5a047bb5766a2094c98",
+      "downloadSha256": "b994b677d3d91c2e40d02e9a38a3bd4a593138dc8325e5a047bb5766a2094c98",
+      "purpose": "#58 58-10 A7 球筐"
+    },
+    {
+      "path": "game/assets/polyhaven/models/plastic_crate_02/textures/plastic_crate_02_arm_2k.jpg",
+      "asset": "plastic_crate_02",
+      "sourcePage": "https://polyhaven.com/a/plastic_crate_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "textures/plastic_crate_02_arm_2k.jpg"
+      ],
+      "bytes": 1919789,
+      "sha256": "d245957a212217e1aaf0bb3130f3e0eee20332326c0661c864dd69e267b7b589",
+      "downloadSha256": "d245957a212217e1aaf0bb3130f3e0eee20332326c0661c864dd69e267b7b589",
+      "purpose": "#58 58-10 A7 球筐"
+    },
+    {
+      "path": "game/assets/polyhaven/models/plastic_crate_02/plastic_crate_02.bin",
+      "asset": "plastic_crate_02",
+      "sourcePage": "https://polyhaven.com/a/plastic_crate_02",
+      "license": "CC0-1.0",
+      "selector": [
+        "gltf",
+        "2k",
+        "gltf",
+        "include",
+        "plastic_crate_02.bin"
+      ],
+      "bytes": 186848,
+      "sha256": "f51696aa04643b5c1948da88be8ce1d4e92596ae4908b0132cd690f8fb8e0b63",
+      "downloadSha256": "f51696aa04643b5c1948da88be8ce1d4e92596ae4908b0132cd690f8fb8e0b63",
+      "purpose": "#58 58-10 A7 球筐"
     }
   ]
 }

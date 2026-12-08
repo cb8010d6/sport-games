@@ -31,6 +31,27 @@ The CC0 declaration does not itself resolve separate trademarks, artwork depicte
 photograph, privacy or likeness rights. The current decals are classified separately according
 to the maintainer declaration; a historical extraction tool is not treated as proof of their input.
 
+### Venue prop alpha maps (58-10)
+
+The official 2K glTF downloads omit these two opacity maps. The local copies use the locked
+2K RGB maps and the official 2K opacity PNGs. The opacity downloads matched the size and MD5
+listed by the Poly Haven Files API. The source PNGs have the following SHA-256 digests.
+
+| Poly Haven source | Locked RGB input | Official opacity input and SHA-256 |
+| --- | --- | --- |
+| [Modular Chainlink Fence](https://polyhaven.com/a/modular_chainlink_fence) | `modular_chainlink_fence_wire_diff_2k.jpg` | [modular_chainlink_fence_wire_alpha_2k.png](https://dl.polyhaven.org/file/ph-assets/Models/png/2k/modular_chainlink_fence/modular_chainlink_fence_wire_alpha_2k.png) `0363aa5168a45aaa5c02c1b6224d6a535d32ca60809890470e44bca8770ce3dd` |
+| [Security Light](https://polyhaven.com/a/security_light) | `security_light_diff_2k.jpg` | [security_light_alpha_2k.png](https://dl.polyhaven.org/file/ph-assets/Models/png/2k/security_light/security_light_alpha_2k.png) `c95aba5e381a50e538b5b768e0578fc8e70e0babf4ea7f88b5c01c99eb94727b` |
+
+Blender 4.5.3 LTS ran in the background using `read_pixels` and `save_pixels` from
+`tools/blender/pack_material.py`. For each pair, decode both images with `edge_px=2048`, copy
+the opacity image's first channel into the RGB image's fourth channel, and save as an 8-bit
+RGBA PNG in `textures_lod/` with the RGB filename stem followed by `_rgba.png`.
+Each `*_alpha.gltf` copies the official `*_2k.gltf` and appends the derived image and a texture
+with the original sampler. The fence's wire material uses that texture as base color with
+`alphaMode=MASK` and `alphaCutoff=0.5`, and the scene selects `modular_chainlink_fence_double`.
+The security light's glass uses the new base color with `alphaMode=BLEND`. Both files reuse
+the locked geometry buffers and their other original maps.
+
 ## MakeHuman characters
 
 Location: `game/assets/characters/`; regeneration scripts: `tools/blender/make_*.py`.

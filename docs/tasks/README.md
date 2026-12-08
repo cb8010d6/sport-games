@@ -115,7 +115,7 @@
 | [58-07](58-07-outfits-court.md) | 乒乓 / 网球 / 沙排服装 | 待领 | 58-04 | 素材 |
 | [58-08](58-08-outfits-boxing-jetski.md) | 拳击 / 水上摩托服装、裁判 NPC | 待领 | 58-04、58-02 | 素材 |
 | [58-09](58-09-pose-reference.md) | 网球等关键姿态数据（Poses 02） | 已合并 | — | 素材 |
-| [58-10](58-10-venue-props.md) | 灯具、围栏、场边家具（Poly Haven）+ `RSProps` 键 | 待领 | 58-02 | 素材 + 框架（只加键） |
+| [58-10](58-10-venue-props.md) | 灯具、围栏、场边家具（Poly Haven）+ `RSProps` 键 | 已合并 | 58-02 | 素材 + 框架（只加键） |
 | [58-11](58-11-acg-materials.md) | ambientCG 材质：铁丝网、球网、绳、泡沫、胶皮 | 待领 | 58-03 | 素材 |
 | [58-12](58-12-crowd-meshes.md) | 观众 v2 低模（MPFB） | 待领 | — | 素材（Blender） |
 | [58-13](58-13-crowd-impostor.md) | 观众 v2 后排 impostor 图集 + `RSCrowd` 远排入口 | 待领 | 58-12、39-17 | 素材 + 框架 |
