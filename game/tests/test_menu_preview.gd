@@ -156,11 +156,21 @@ func _run() -> void:
 	_check(_menu._index == _menu.entries.size() - 1 and not _menu._preview.visible, "UDP wrap backward")
 	await _ble_diagnostics()
 	_udp.close()
-	for audio: AudioStreamPlayer in _menu.find_children("*", "AudioStreamPlayer", true, false):
-		audio.stop()
-		audio.stream = null
-	get_tree().current_scene = null
-	_menu.queue_free()
+	# Source CI imports the preview artwork without syncing the full course textures.
+	if OS.get_environment("RS_SPARSE_ASSETS") != "1" and DirAccess.dir_exists_absolute("res://assets/golf/trees"):
+		for index in _menu.entries.size():
+			if _menu.entries[index].get("id") == "golf":
+				_menu._open(index)
+				break
+		await _frames()
+		_check(get_tree().current_scene is RSGolfGame, "golf opens from the normal menu")
+	var active_scene := get_tree().current_scene
+	if active_scene != null:
+		for audio: AudioStreamPlayer in active_scene.find_children("*", "AudioStreamPlayer", true, false):
+			audio.stop()
+			audio.stream = null
+		get_tree().current_scene = null
+		active_scene.queue_free()
 	var until := Time.get_ticks_msec() + 350
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
