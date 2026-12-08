@@ -73,6 +73,8 @@ func _send_input(slot: int, value: int) -> void:
 
 
 func _until(game: RSPartyGame, wanted: int) -> bool:
+	if _id == "golf" and wanted == RSPartyGame.Phase.RESULTS and DisplayServer.get_name() == "headless":
+		return await _until_golf_results(game)
 	var last_input := -1
 	for _i in 22000:
 		if game.phase == wanted:
@@ -90,6 +92,23 @@ func _until(game: RSPartyGame, wanted: int) -> bool:
 		await _frames(1)
 	_check(false, "phase timed out: %d" % wanted)
 	return false
+
+
+func _until_golf_results(game: RSPartyGame) -> bool:
+	# The idle human may use all three 150 s hole clocks. Advance real shell
+	# and 120 Hz gameplay clocks in batches while keeping the UDP fixture live.
+	const BATCH := 0.25
+	const BUDGET := 500.0
+	game.set_process(false)
+	for _i in ceili(BUDGET / BATCH):
+		if game.phase == RSPartyGame.Phase.RESULTS:
+			break
+		game._process(BATCH)
+		await _frames(1)
+	game.set_process(true)
+	var finished := game.phase == RSPartyGame.Phase.RESULTS
+	_check(finished, "golf reaches natural results within the three-hole clock budget")
+	return finished
 
 
 func _capture(name: String) -> void:
@@ -188,6 +207,10 @@ func _exercise() -> Dictionary:
 	_check(game.players.size() == 1, "lobby disconnect removes human")
 	await _roster(true)
 	_check(game.players.size() == 2 and not game.players[80 + _slot].ready, "lobby rejoin stays unready")
+	if game is RSGolfGame:
+		var rejoined: RSGolfState = game.players[80 + _slot].data
+		_check(game.hole_index == 0 and rejoined.rules.hole == 0 and rejoined.rules.ready(),
+			"golf lobby rejoin starts on the first tee")
 	await _tap(_slot, RSController.BTN_C)
 	await _frames(5)
 	_check(not RSSolo.active(_id) and not is_instance_valid(game), "return to menu clears solo session")

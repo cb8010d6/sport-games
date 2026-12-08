@@ -1,9 +1,10 @@
 # Sport preview images
 
 Captured for this project by Codex using the retained `tools/capture_previews.py`
-and `game/tests/capture_preview.gd` workflow, 2026-10-22.
+and `game/tests/capture_preview.gd` workflow. The first six images were captured
+on 2026-10-22. The Coastal Links preview for golf was captured on 2026-12-08.
 
-The six JPEG files are direct 1600×900 exports of the sports' actual player-camera
+The JPEG files are direct 1600×900 exports of the sports' actual player-camera
 3D viewports, on map 1 with a demo player and medium graphics settings. HUD controls
 are outside those viewports and are not included. No external picture, AI image
 generation, photo editing, real player data or reference artwork was used.
@@ -22,6 +23,6 @@ independent clearance of rights beyond those already documented for the project.
 
 Regenerate after importing full assets with a graphics-capable engine:
 `python tools/capture_previews.py`. The menu uses these static images rather than
-instantiating six additional sport worlds at runtime. Different graphics drivers
+instantiating additional sport worlds at runtime. Different graphics drivers
 may render small pixel differences; captures are reviewed visually, not compared
 as deterministic golden images.

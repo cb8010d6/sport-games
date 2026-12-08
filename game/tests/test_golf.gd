@@ -53,6 +53,7 @@ func _run() -> void:
 	Engine.max_fps = 0  # Fixed simulation delta without a monitor-dependent wall-time cap.
 	_check(_game.course.hole_count() == 3 and _game._maps().size() == 2, "two maps with three holes")
 	_check(_game.players.size() == _game.demo and _game.demo in [1, 2, 4], "requested demo slots")
+	_launch_configuration_checks()
 	if m2_only:
 		await _m2_checks()
 		await _finish(connections, disconnect_connections, roster_connections, sample_connections)
@@ -88,6 +89,37 @@ func _run() -> void:
 	if not m3_only:
 		await _lifecycle()
 	await _finish(connections, disconnect_connections, roster_connections, sample_connections)
+
+
+func _launch_configuration_checks() -> void:
+	var module := RSCatalog.module("golf", true)
+	var original_ready := module.ready
+	var original_demo := _game.demo
+	var original_records := _game._records_enabled
+	var human := RSPartyGame.Player.new()
+	human.c = RSController.new()
+	human.c.kind = "phone"
+	_game.demo = 0
+	_check(RSTutorial.new("golf").steps == [RSTutorial.AIM, RSTutorial.THROW], "golf loads both approved tutorial steps")
+	module.ready = false
+	_check(RSSolo.goals("golf").is_empty() and not _game.can_record(human), "hidden golf cannot start a challenge or record")
+	module.ready = true
+	_check(RSSolo.goals("golf") == [3, 6, 9] and RSSolo.earned("golf", 6) == 2, "ready golf uses the approved Stableford thresholds")
+	_check(_game.can_record(human), "a ready standard match accepts human records")
+	human.fake = true
+	_check(not _game.can_record(human), "computer results never qualify")
+	human.fake = false
+	human.c.kind = "replay"
+	_check(not _game.can_record(human), "replayed controllers never qualify")
+	human.c.kind = "phone"
+	_game.demo = original_demo
+	_check(not _game.can_record(human), "demo results never qualify")
+	_game.demo = 0
+	_game._records_enabled = false
+	_check(not _game.can_record(human), "custom test runs never qualify")
+	_game._records_enabled = original_records
+	_game.demo = original_demo
+	module.ready = original_ready
 
 
 func _run_demo_steps() -> void:

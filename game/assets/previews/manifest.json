@@ -44,6 +44,13 @@
       "sha256": "5c1b3a78e0e5129234ad868d110a72f531402b36713dc9bda3315c28b06ddf7d",
       "width": 1600,
       "height": 900
+    },
+    "golf": {
+      "file": "golf.jpg",
+      "bytes": 182933,
+      "sha256": "1eea2ee51c1c33e9136af41272d09b88ff0bd7dd0484e2c6bb96997ad36c978f",
+      "width": 1600,
+      "height": 900
     }
   }
 }
