@@ -71,12 +71,16 @@ func _rig() -> void:
 		for bone_name: String in ["thigh_l", "thigh_r", "calf_l", "calf_r"]:
 			_check(rig._delta(bone_name).x.dot(Vector3.RIGHT) > 0.8, "%s faces outward at address" % bone_name)
 		var finite := true
+		var grip_error := 0.0
 		for move in RSGolferRig.Move.values():
 			for progress in [0.0, 0.5, 1.0]:
-				rig.pose(move, progress, false)
-				for bone_name in RSHumanRig.DRIVEN:
-					finite = finite and (rig._pose[rig._bone[bone_name]] as Transform3D).is_finite()
+				for left_handed: bool in [false, true]:
+					rig.pose(move, progress, left_handed)
+					for bone_name in RSHumanRig.DRIVEN:
+						finite = finite and (rig._pose[rig._bone[bone_name]] as Transform3D).is_finite()
+					grip_error = maxf(grip_error, _grip_error(rig, left_handed))
 		_check(finite, "avatar %d stays finite through every pose" % index)
+		_check(grip_error < 0.0001, "avatar %d keeps both palms on the handle through mirrored swings" % index)
 		rig.pose(RSGolferRig.Move.BACKSWING, 0.8, false)
 		var right := rig.capture()
 		rig.pose(RSGolferRig.Move.BACKSWING, 0.8, true)
@@ -94,6 +98,18 @@ func _rig() -> void:
 	for rig in rigs:
 		rig.queue_free()
 	await get_tree().process_frame
+
+
+static func _grip_error(rig: RSGolferRig, left_handed: bool) -> float:
+	var error := 0.0
+	for side: String in ["_l", "_r"]:
+		var wrist := (rig._to_body * rig._skel.get_bone_global_pose(rig._bone["hand" + side])).origin
+		var knuckle := (rig._to_body * rig._skel.get_bone_global_pose(rig._bone["middle_01" + side])).origin
+		var palm := wrist.lerp(knuckle, RSGolferRig.PALM_FRACTION)
+		var along := RSGolferRig.LOWER_GRIP if (side == "_l") == left_handed else RSGolferRig.UPPER_GRIP
+		var contact := rig._club.transform * (Vector3.DOWN * along)
+		error = maxf(error, palm.distance_to(contact))
+	return error
 
 
 func _arm_reach(rig: RSHumanRig) -> void:

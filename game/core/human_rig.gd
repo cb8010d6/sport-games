@@ -196,10 +196,11 @@ func _fk(bone_name: String, rot: Basis) -> void:
 	_pose[b] = Transform3D(rot * (_rest[b] as Transform3D).basis, _joint(bone_name))
 
 
-func _limb(upper: String, lower: String, target: Vector3, l1: float, l2: float, pole: Vector3, hinge_rest: Vector3) -> void:
+func _limb(upper: String, lower: String, target: Vector3, l1: float, l2: float, pole: Vector3, hinge_rest: Vector3, lower_rest: Vector3 = Vector3.ZERO) -> void:
 	## Two-bone IK from the upper bone's joint to `target`, the middle joint bending toward
 	## `pole`. Each bone is swung from its rest so the joint's hinge axis stays the hinge axis
-	## (hinge_rest = ZERO: take it from the rest pose's own bend).
+	## (hinge_rest = ZERO: take it from the rest pose's own bend). A rigidly held contact point
+	## can replace the wrist as the end of the chain using its rest offset from the elbow and length l2.
 	var a: int = _bone[upper]
 	var b: int = _bone[lower]
 	var root := _joint(upper)
@@ -207,7 +208,7 @@ func _limb(upper: String, lower: String, target: Vector3, l1: float, l2: float, 
 	var reach := offset.length()
 	var axis := offset / reach if reach > 0.0 else Vector3.DOWN
 	var y0a := (_rest[a] as Transform3D).basis.y.normalized()
-	var y0b := (_rest[b] as Transform3D).basis.y.normalized()
+	var y0b := (_rest[b] as Transform3D).basis.y.normalized() if lower_rest == Vector3.ZERO else lower_rest.normalized()
 	var pole_dir := pole.normalized()
 	var plane := _frame(axis, pole_dir)  # X points toward the pole. Z stays defined even at full extension.
 	var pole_sine := pole_dir.cross(axis).length()
