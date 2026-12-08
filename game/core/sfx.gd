@@ -13,7 +13,7 @@ extends RefCounted
 const RATE := 22050
 const XFADE := 2048          ## samples cross-faded at a loop seam
 const DIR := "res://assets/sfx/"
-const LOOPS := ["roll", "grind_metal", "grind_ledge", "wind", "applause", "carve", "skid", "wind_amb", "city_amb"]
+const LOOPS := ["roll", "grind_metal", "grind_ledge", "wind", "applause", "carve", "skid", "wind_amb", "city_amb", "links_amb", "park_amb"]
 
 static var _cache: Dictionary = {}
 static var _levels: Dictionary = {}

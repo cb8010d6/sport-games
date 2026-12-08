@@ -20,7 +20,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(catalog.check(), [])
 
     def test_existing_games_keep_ids_order_and_maps(self) -> None:
-        self.assertEqual(catalog.game_ids(), LEGACY)
+        self.assertEqual(catalog.game_ids(), (*LEGACY, "golf"))
         self.assertEqual([catalog.map_count(game) for game in LEGACY], [1, 1, 1, 1, 4, 2])
         self.assertEqual(catalog.benchmark_ids(), ("skate", "ski", "basketball"))
         self.assertEqual(catalog.module("ski")["maps"][3]["en"], "GLACIER STORM")

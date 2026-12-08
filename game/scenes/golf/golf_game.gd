@@ -32,6 +32,7 @@ var _round_players: Array = []
 var _accumulator := 0.0
 var physics_world: RSGolfWorld
 var _aim_support := RSGolfWorldHit.new()
+var _audio: RSGolfAudio
 var _podium: RSPodium
 var _podium_order: Array = []
 var _podium_at := 0.0
@@ -53,8 +54,8 @@ func _how_to_play() -> String:
 	return tr("倾斜瞄准，A 选杆，C 切换打法。按住 B 挥动，松开击球。三洞一局，每洞 150 秒，全员完成后换洞。")
 
 
-func can_record(_p: Player) -> bool:
-	return false  # The hidden module begins keeping official records at launch in M4.
+func can_record(p: Player) -> bool:
+	return RSCatalog.module(game_id()) != null and super.can_record(p)
 
 
 func _maps() -> Array:
@@ -66,6 +67,8 @@ func _map_info(_i: int) -> String:
 
 
 func _setup_world() -> void:
+	_audio = RSGolfAudio.new()
+	add_child(_audio)
 	lobby_cam.far = 1800.0
 	ControllerHub.controller_disconnected.connect(_on_controller_disconnected)
 	ControllerHub.roster_changed.connect(_cancel_disconnected_inputs)
@@ -73,6 +76,7 @@ func _setup_world() -> void:
 
 
 func _load_map(index: int) -> void:
+	_audio.stop()
 	if is_instance_valid(_world):
 		remove_child(_world)
 		_world.queue_free()
@@ -85,11 +89,7 @@ func _load_map(index: int) -> void:
 	_pars.clear()
 	for data: Dictionary in course.holes:
 		_pars.append(int(data["par"]))
-	hole_index = 0
-	hole_tick = 0
-	_accumulator = 0.0
-	_reset_presentation()
-	_configure_physics()
+	_prepare_first_hole()
 	_podium = RSPodium.new()
 	_world.add_child(_podium)
 	_podium.configure(PODIUM_STEPS, Vector2(1.24, 1.2), Vector3(2.9, 0.0, 0.2), 1.45, font, 0.08)
@@ -97,6 +97,14 @@ func _load_map(index: int) -> void:
 	for p: Player in players.values():
 		_state(p).reset(_pars, p.c.player)
 		_place(p)
+
+
+func _prepare_first_hole() -> void:
+	hole_index = 0
+	hole_tick = 0
+	_accumulator = 0.0
+	_reset_presentation()
+	_configure_physics()
 
 
 func _player_added(p: Player) -> void:
@@ -123,16 +131,14 @@ func _player_removed(p: Player) -> void:
 
 
 func _round_started(_ordered: Array) -> void:
-	hole_index = 0
-	hole_tick = 0
-	_accumulator = 0.0
+	if not benchmark_mode:
+		_audio.begin(str(course.map["ambience"]))
+	_prepare_first_hole()
 	_round_players = ordered()
-	_reset_presentation()
 	_reset_results()
 	_think_ticks = roundi(RSGolfBot.think_seconds(bot_error()) * RSGolfRules.HZ)
 	results_delay = 0.0
 	ui.results_on_right(false)
-	_configure_physics()
 	for p: Player in players.values():
 		_state(p).reset(_pars, p.c.player)
 		_state(p).bot.reset(20261207 + map_index * 701 + p.c.player * 997)
@@ -256,7 +262,13 @@ func _play_tick() -> void:
 				state.request(hole_tick)
 		if state.requested:
 			_shoot(p)
+		var motion_before := state.motion.mode
 		state.advance_tick(next_tick)
+		if not benchmark_mode:
+			if not state.events.is_empty() and state.events[0].kind == RSGolfRules.Outcome.WATER:
+				_audio.splash()
+			elif motion_before == RSGolfBall.Mode.FLIGHT and state.motion.mode == RSGolfBall.Mode.ROLL:
+				_audio.land()
 		state.rules.resolve_tick(next_tick, state.events)
 		_capture_replay(state, next_tick)
 		state.after_tick()
@@ -432,6 +444,8 @@ func _shoot(p: Player) -> void:
 		state.rig.pose(RSGolferRig.Move.PUTT if putting else RSGolferRig.Move.DELIVERY, 1.0, p.c.left_handed())
 		state.replay.begin(start, state.heading, state.rules.stroke_count(), lie == RSGolfCourse.Lie.TEE, putting)
 		state.replay.capture(hole_elapsed, start, state.motion.mode, state.rig, true)
+		if not benchmark_mode:
+			_audio.shot(putting)
 		_send_status(p)
 
 
@@ -554,6 +568,8 @@ func _result_detail(p: Player) -> String:
 func _hole_popup(p: Player) -> void:
 	var state := _state(p)
 	var relative := state.rules.stroke_count() - _pars[hole_index]
+	if not benchmark_mode:
+		_audio.cup(relative < 0)
 	if state.rules.stroke_count() == 1:
 		p.popup(tr("一杆进洞！"), RSUi.ACCENT)
 	elif relative == -1:
@@ -571,9 +587,15 @@ func _collect_scorecard() -> void:
 		_scorecard.append(entry)
 
 
+func go_menu() -> void:
+	_audio.stop()
+	super.go_menu()
+
+
 func finish_round() -> void:
 	if _result_committed:
 		return
+	_audio.stop()
 	_collect_scorecard()
 	ui.results_on_right(true)
 	var longest := 0.0
@@ -604,10 +626,14 @@ func _lobby_camera() -> void:
 
 
 func _to_lobby() -> void:
+	_audio.stop()
 	_reset_results()
+	_round_players.clear()
+	_prepare_first_hole()
 	_lobby_camera()
 	for p: Player in players.values():
-		_state(p).rig.set_layers(1 << p.c.player)
+		_state(p).reset(_pars, p.c.player)
+		_place(p)
 	super._to_lobby()
 
 

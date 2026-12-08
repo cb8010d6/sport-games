@@ -9,7 +9,7 @@ regina-sports/
 │   ├── tech-stack-feasibility.md
 │   └── protocol.md      三段链路的数据格式（改协议先改这里）
 ├── hub/                 电脑端连接程序（Python）：蓝牙 / 手机 / 模拟手柄 → 姿态融合 → 游戏
-├── game/                Godot 4 项目（主菜单 → 螺旋桨飞机 / 射箭 / 保龄球 / 滑板 / 滑雪 / 篮球 / 手柄调试）
+├── game/                Godot 4 项目（主菜单 → 螺旋桨飞机 / 射箭 / 保龄球 / 滑板 / 滑雪 / 篮球 / 高尔夫 / 手柄调试）
 └── firmware/            Regina 手柄固件（ESP-IDF 5.1，ESP32-C6）
 ```
 
@@ -137,6 +137,13 @@ godot --path game
 - 进球 100，花球 200，空心 +30，连进三球“手感火热”（×1.5，球带火焰），一整架全进 +200。70 秒内投完 25 个球；结束后慢动作回放每人最好的一投，最后上领奖台
 - 调试用：`... --path game -- --game=basketball --demo=4 --map=1`
 - 球场、篮架、篮网（Verlet 布料）、球架、水塔、楼梯间、灯光由代码生成（`scenes/basketball/court.gd`、`hoop_net.gd`）；篮球是程序化着色器（皮革颗粒 + 缝线，`shaders/basketball.gdshader`），用 Jolt 物理（篮筐是一圈胶囊碰撞体）；天空、混凝土地面和长椅 / 空调 / 音箱等道具来自 Poly Haven（CC0）；球员用 `tools/blender/make_ballers.py` 从 MakeHuman 生成（T 恤剪成无袖球衣、长裤剪成短裤），球衣在游戏里染成玩家颜色并印号码；拍球、砸框、砸板、脚步和城市环境声按维护者确认的 AI 原创素材记录（MIT）
+
+
+**高尔夫**（1–4 人分屏，两张三洞球场）：
+
+- 倾斜手柄瞄准，按 **A** 选杆，按 **C** 切换打法；按住 **B** 挥杆，松开击球。
+- 每洞最多 150 秒，所有真人与电脑完成或封顶后换洞。按 Stableford 积分排名，同分并列。
+- 大厅可选海岸林克斯或夕阳庄园，单人挑战提供三档电脑和地图 1 的 3／6／9 分星数目标。
 
 游戏共用 `game/core/party_game.gd`（回合流程：大厅、倒数、成绩，以及 HUD 绘制），新游戏继承它、填几个钩子就行。分屏视口在 `core/party_views.gd`，大厅 / 成绩 / 暂停面板在 `core/party_ui.gd`。体感输入（倾斜、甩动、转体）是公共的 `core/motion_controls.gd` 和 `core/motion_gestures.gd`。写新游戏时：
 

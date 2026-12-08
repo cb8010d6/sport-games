@@ -391,6 +391,22 @@ func _results_reentry_checks(game: Variant) -> void:
 		_check(game.finish_calls == 1, "RESULTS and empty-player pause cancellation do not finish the round again")
 
 
+func _seed_disconnect_score(game: RSPartyGame, player: RSPartyGame.Player) -> int:
+	if game is RSGolfGame:
+		# Golf projects the authoritative Stableford ledger into Player.score each tick.
+		var state := player.data as RSGolfState
+		var rules := state.rules
+		var key := rules.try_stroke(rules.command_key(1, rules.tick))
+		var next := rules.tick + 1
+		var events: Array[RSGolfRules.Event] = [RSGolfRules.Event.new(key, RSGolfRules.Outcome.HOLED, next)]
+		rules.resolve_tick(next, events)
+		player.score = rules.score()
+		_check(player.score > 0, "the golf ledger has a positive score before disconnect")
+	else:
+		player.score = 123
+	return player.score
+
+
 ## #55: disconnecting while a button is held reports the hold as cancelled once.
 func _disconnect_release_check(game: Variant) -> void:
 	var button := RSController.BTN_A if _game_id == "archery" else RSController.BTN_B
@@ -519,15 +535,15 @@ func _exercise() -> void:
 	if not _layout_only:
 		await _disconnect_release_check(game)
 		var original: RSPartyGame.Player = game.players[81]
-		original.score = 123
+		var retained_score := _seed_disconnect_score(game, original)
 		await _roster(1)
 		_check(game.players[81] == original and not original.c.connected, "playing disconnect retains slot")
 		_heartbeat_at = Time.get_ticks_msec() - 500
 		_process(0.0)
 		await _frames()
-		_check(game.players[81] == original and not original.c.connected and original.score == 123, "heartbeat preserves the authoritative offline slot and score")
+		_check(game.players[81] == original and not original.c.connected and original.score == retained_score, "heartbeat preserves the authoritative offline slot and score")
 		await _roster()
-		_check(game.players[81] == original and original.c.connected and original.score == 123, "playing rejoin preserves score")
+		_check(game.players[81] == original and original.c.connected and original.score == retained_score, "playing rejoin preserves score")
 		await _pause_check(game)
 		await _tap(1, RSController.BTN_D)
 		await _tap(1, RSController.BTN_B)
