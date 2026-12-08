@@ -58,6 +58,7 @@ func _run() -> void:
 		await _m2_checks()
 		await _finish(connections, disconnect_connections, roster_connections, sample_connections)
 		return
+	_landing_checks()
 	if m3_only:
 		await _wait_phase(RSPartyGame.Phase.PLAY, ceili(_game._countdown_time() * 60.0) + 180)
 		_run_demo_steps()
@@ -133,12 +134,54 @@ func _run_demo_steps() -> void:
 		_game._play_process(BATCH)
 
 
+func _landing_checks() -> void:
+	var player := _game.ordered()[0] as RSPartyGame.Player
+	var course := _game.course
+	var camera_layer := 1 << player.c.player
+	var others := _game.ordered().slice(1)
+	var probe := Node3D.new()
+	add_child(probe)
+	var state := RSGolfState.new()
+	state.visual = RSGolfState.Visual.new(probe, Color.WHITE, camera_layer)
+	var site := Vector2(4.0, -72.0) if course.map_index == 0 else Vector2(0.0, -62.0)
+	var hole: Dictionary = RSGolfCourse.HOLES[course.map_index][0]
+	var bunker: Array = hole["bunkers"][0]
+	var points := [site, Vector2(bunker[0], bunker[1])]
+	for point: Vector2 in points:
+		var grass := point == site
+		var ground := Vector3(point.x, course.surface.height_at(point.x, point.y), point.y)
+		var landed := 0
+		_check(state.motion.reset(_game.physics_world, ground) and state.motion.strike(Vector3.UP * 8.0), "vertical chip starts from a supported lie")
+		for tick in 240:
+			state.motion.step()
+			if not state.motion.landing_point.is_finite():
+				continue
+			landed += 1
+			var impact := state.motion.landing_point
+			var expected := RSGolfCourse.Lie.FAIRWAY if grass else RSGolfCourse.Lie.BUNKER
+			_check(state.motion.landing_lie == expected and absf(course.surface.height_at(impact.x, impact.z) - impact.y) < 0.003,
+				"first impact comes from the swept grass or sand surface")
+			_check(state.motion.mode == RSGolfBall.Mode.FLIGHT, "first impact is captured before flight ends")
+			state.present_landing(true)
+			var effect := state.visual.landing
+			var tint := state.visual._landing_color
+			_check(effect.visible and (tint.g > tint.r if grass else tint.r > tint.g), "grass and sand render different particles")
+			_check(effect.layers == camera_layer and (player.cam.cull_mask & camera_layer) != 0, "landing appears in the owner's viewport")
+			for other: RSPartyGame.Player in others:
+				_check((other.cam.cull_mask & effect.layers) == 0, "landing is absent from other players' viewports")
+		_check(landed == 1, "subsequent bounces cannot emit more particles")
+		state.visual.reset()
+		_check(not state.visual.landing.visible, "the new-hole reset clears landing particles")
+	probe.free()
+
+
 func _m3_results_checks() -> void:
 	var records: Array = []
 	var active_replays := 0
 	for p: RSPartyGame.Player in _game.ordered():
 		var state := p.data as RSGolfState
 		records.append([p.score, state.rules.summary(), state.position])
+		state.visual.show_landing(state.position, Vector3.UP, false)
 		if state.replay.kind != RSGolfReplayChoice.Kind.NONE:
 			active_replays += 1
 	_check(active_replays > 0, "natural match saves a best legal stroke")
@@ -151,18 +194,44 @@ func _m3_results_checks() -> void:
 	for p: RSPartyGame.Player in _game.ordered():
 		var state := p.data as RSGolfState
 		after.append([p.score, state.rules.summary(), state.position])
+		_check(not state.visual.landing.visible, "the real replay path clears previous impact particles")
 	_check(after == records, "replay never changes the balls, rules or scores")
 	_check(audio_before == _game.find_children("*", "AudioStreamPlayer", true, false).size(), "replay never spawns a second sound")
-	if _game.players.size() >= 3:
-		var order := _game.ordered()
+	var order := _game.ordered()
+	if order.size() >= 3:
 		for i in order.size():
 			(order[i] as RSPartyGame.Player).score = 6 if i < 2 else 4 - i
-		_game.phase_time = _game._podium_at
-		_game._results_process(0.0)
+	_game.phase_time = _game._podium_at
+	_game._results_process(0.0)
+	if order.size() >= 3:
 		_check(_game._podium.rank(0) == 1 and _game._podium.rank(1) == 1 and _game._podium.rank(2) == 3,
 			"the scene podium preserves the shared 1/1/3 ranks")
 		for i in order.size():
 			(order[i] as RSPartyGame.Player).score = records[i][0]
+	_podium_clearance_checks(order.size())
+
+
+func _podium_clearance_checks(players: int) -> void:
+	var podium := _game._podium
+	var pad := podium.get_node_or_null(RSGolfCourse.PODIUM_BASE_NAME) as MeshInstance3D
+	_check(pad != null, "the golf podium adds a grounded deck")
+	if pad == null:
+		return
+	var box := pad.global_transform * pad.get_aabb()
+	var footprint := Rect2(Vector2(box.position.x, box.position.z), Vector2(box.size.x, box.size.z))
+	var terrain := _game.course._podium_terrain_range(footprint)
+	var clearance := INF
+	for node in podium.get_children():
+		var step := node as MeshInstance3D
+		if step != null and step != pad and step.visible:
+			var bounds := step.global_transform * step.get_aabb()
+			clearance = minf(clearance, bounds.position.y - terrain.y)
+	_check(clearance >= 0.059 and is_finite(clearance), "every step clears the highest terrain by 6 cm")
+	_check(terrain.x - box.position.y >= 0.099, "deck extends into the ground with no floating edge")
+	if players == 4:
+		var last := podium.spot(3)
+		_check(podium.rank(3) == 4 and absf(last.y - box.end.y) < 0.001 and footprint.has_point(Vector2(last.x, last.z)),
+			"fourth player stands on the deck beside the steps")
 
 
 func _finish(connections: int, disconnect_connections: int, roster_connections: int, sample_connections: int) -> void:

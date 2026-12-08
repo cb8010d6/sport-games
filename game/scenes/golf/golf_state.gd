@@ -2,6 +2,40 @@ class_name RSGolfState
 extends RefCounted
 ## A player's scene, hand input and camera state around the shared rules and physical ball.
 
+class PresentedBall extends RSGolfBall:
+	## Observe the exact first terrain sweep before bounce resolution can advance past it.
+	## This does not emit a scoring outcome or alter the physical shot.
+	var landing_point := Vector3.INF
+	var landing_normal := Vector3.UP
+	var landing_lie := RSGolfCourse.Lie.FAIRWAY
+	var _awaiting_landing := false
+
+	func reset(world: RSGolfWorld, at: Vector3) -> bool:
+		landing_point = Vector3.INF
+		_awaiting_landing = false
+		return super.reset(world, at)
+
+	func strike(initial_velocity: Vector3, initial_spin := Vector3.ZERO, rolling := false) -> bool:
+		if not super.strike(initial_velocity, initial_spin, rolling):
+			return false
+		landing_point = Vector3.INF
+		_awaiting_landing = not rolling
+		return true
+
+	func _resolve_solid() -> void:
+		if _awaiting_landing and mode == Mode.FLIGHT:
+			for i in _hit.count:
+				if _hit.solid_kinds[i] != RSGolfWorldHit.Kind.TERRAIN or velocity.dot(_hit.normals[i]) >= 0.0:
+					continue
+				var normal := _hit.normals[i]
+				landing_point = _hit.point if _hit.kind == RSGolfWorldHit.Kind.TERRAIN else _hit.centre - normal * RADIUS
+				landing_normal = normal
+				landing_lie = _world.lie_at(landing_point) as RSGolfCourse.Lie
+				_awaiting_landing = false
+				break
+		super._resolve_solid()
+
+
 class Visual extends RefCounted:
 	## Read-only presentation: inflated mesh radius never enters the physical ball or rules.
 	const MIN_DIAMETER := 8.0  ## output pixels of this player's actual 3D viewport
@@ -12,10 +46,13 @@ class Visual extends RefCounted:
 	const TRAIL_ALPHA := 0.22
 	const RING_RADIUS := 0.18  ## m; at least this large on supported land
 	const RING_CLEARANCE := 0.006  ## m above the rendered terrain
+	const GRAINS := 9
+	const LANDING_SECONDS := 0.55
 
 	var ball: MeshInstance3D
 	var trail: MultiMeshInstance3D
 	var ring: MeshInstance3D
+	var landing: MultiMeshInstance3D
 	var display_radius := RSGolfBall.RADIUS
 	var _instances := MultiMesh.new()
 	var _positions := PackedVector3Array()
@@ -26,6 +63,11 @@ class Visual extends RefCounted:
 	var _last_sample := -INF
 	var _flight := false
 	var _color := Color.WHITE
+	var _landing_at := Vector3.ZERO
+	var _landing_basis := Basis.IDENTITY
+	var _landing_color := Color.WHITE
+	var _landing_age := LANDING_SECONDS
+	var _landing_sand := false
 
 	func _init(parent: Node3D, color: Color, layer: int) -> void:
 		_color = color
@@ -76,6 +118,17 @@ class Visual extends RefCounted:
 		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ring.layers = layer
 		parent.add_child(ring)
+		landing = MultiMeshInstance3D.new()
+		landing.name = "GolfFirstLanding"
+		landing.multimesh = MultiMesh.new()
+		landing.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		landing.multimesh.use_colors = true
+		landing.multimesh.mesh = BoxMesh.new()
+		landing.multimesh.instance_count = GRAINS
+		landing.material_override = tint
+		landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		landing.layers = layer
+		parent.add_child(landing)
 		reset()
 
 	static func _material(color: Color) -> StandardMaterial3D:
@@ -107,9 +160,26 @@ class Visual extends RefCounted:
 		_instances.visible_instance_count = 0
 		trail.visible = false
 		ring.visible = false
+		clear_landing()
+
+	func clear_landing() -> void:
+		_landing_age = LANDING_SECONDS
+		landing.hide()
+
+	func show_landing(at: Vector3, normal: Vector3, sand: bool) -> void:
+		_landing_sand = sand
+		_landing_color = Color(0.82, 0.68, 0.46) if sand else Color(0.50, 0.68, 0.27)
+		_landing_basis = Basis(Quaternion(Vector3.UP, normal))
+		_landing_at = at + normal * 0.012
+		_landing_age = 0.0
+		landing.multimesh.custom_aabb = AABB(at - Vector3.ONE, Vector3.ONE * 2.0)
+		_update_landing(0.0)
+		landing.show()
 
 	func update(at: Vector3, mode: RSGolfBall.Mode, finished: bool, camera: Camera3D, surface: RSGolfSurface, delta: float) -> void:
 		_clock += delta
+		if landing.visible:
+			_update_landing(delta)
 		display_radius = radius_for_camera(camera, at)
 		ball.position = at
 		ball.scale = Vector3.ONE * (display_radius / RSGolfBall.RADIUS)
@@ -137,6 +207,24 @@ class Visual extends RefCounted:
 			var centre := Vector3(at.x, surface.height_at(at.x, at.z), at.z) + normal * RING_CLEARANCE
 			var radius := maxf(RING_RADIUS, display_radius * 2.2)
 			ring.transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)).scaled(Vector3.ONE * radius), centre)
+
+	func _update_landing(delta: float) -> void:
+		_landing_age += delta
+		if _landing_age >= LANDING_SECONDS:
+			clear_landing()
+			return
+		var age := _landing_age / LANDING_SECONDS
+		var outer := 0.56 if _landing_sand else 0.35
+		for i in GRAINS:
+			var angle := TAU * float(i) / GRAINS
+			var speed := 0.67 + 0.11 * float(i % 4)
+			var radius := 0.035 + outer * age * speed
+			var up := 0.025 + (0.17 if _landing_sand else 0.13) * speed * sin(PI * age)
+			var offset := _landing_basis * Vector3(cos(angle) * radius, up, sin(angle) * radius)
+			var size := (0.025 if _landing_sand else 0.032) * (1.0 - 0.4 * age)
+			var shape := _landing_basis.rotated(_landing_basis.y, angle).scaled_local(Vector3(size, size * (1.0 if _landing_sand else 2.8), size))
+			landing.multimesh.set_instance_transform(i, Transform3D(shape, _landing_at + offset))
+			landing.multimesh.set_instance_color(i, Color(_landing_color, 0.90 * (1.0 - smoothstep(0.25, 1.0, age))))
 
 	func _update_trail(at: Vector3) -> void:
 		var visible := 0
@@ -175,6 +263,7 @@ class Visual extends RefCounted:
 		ball.queue_free()
 		trail.queue_free()
 		ring.queue_free()
+		landing.queue_free()
 
 const REACHES := RSGolfShot.REACHES
 
@@ -195,7 +284,7 @@ var target_distance := 0.0
 var club := 0
 var stroke_mode := RSGolfShot.Mode.FULL
 var human_shot := Vector3.ZERO
-var motion := RSGolfBall.new()
+var motion := PresentedBall.new()
 var position: Vector3:
 	get:
 		return motion.position
@@ -292,6 +381,15 @@ func advance_tick(next_tick: int) -> void:
 	motion.step()
 	if motion.outcome >= 0:
 		events.append(RSGolfRules.Event.new(_shot, motion.outcome, next_tick))
+
+
+func present_landing(effects_enabled: bool) -> void:
+	if not motion.landing_point.is_finite():
+		return
+	var lie := motion.landing_lie
+	if effects_enabled and lie < RSGolfCourse.Lie.WATER:
+		visual.show_landing(motion.landing_point, motion.landing_normal, lie == RSGolfCourse.Lie.BUNKER)
+	motion.landing_point = Vector3.INF
 
 
 func after_tick() -> void:
