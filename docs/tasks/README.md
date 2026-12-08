@@ -145,3 +145,10 @@
 | [M2](../GOLF_DESIGN.md) | G4–G6 挥杆、镜头、HUD 和记分卡 | 已合并 | M1 | 高尔夫 |
 | [M3](../GOLF_DESIGN.md) | G7–G9 人物、最佳一杆、领奖台和电脑 | 已合并 | M2 | 高尔夫 |
 | [M4](../GOLF_DESIGN.md) | G10–G12 音效、菜单接入与发布收尾 | 已合并 | M3 | 高尔夫 |
+
+## #161 高尔夫返工
+
+| 任务 | 内容 | 状态 | 依赖 |
+|---|---|---|---|
+| [G-R1](https://github.com/cb8010d6/sport-games/issues/161) | 挥杆手感、瞄准与场内引导 | 已提 PR [#165](https://github.com/cb8010d6/sport-games/pull/165) | M4 |
+| [G-R2](https://github.com/cb8010d6/sport-games/issues/161) | 球场画面、落地特效与领奖台 | 已提 PR [#164](https://github.com/cb8010d6/sport-games/pull/164) | M4 |

@@ -163,6 +163,12 @@
       "prefix": "docs/screenshots/golf-g1-",
       "license": "MIT AND CC0-1.0",
       "evidence": "docs/GOLF_M1.md#截图与来源"
+    },
+    {
+      "prefix": "docs/screenshots/golf-r1-",
+      "extensions": [".jpg"],
+      "license": "MIT AND CC0-1.0",
+      "evidence": "docs/screenshots/golf-r1-sources.md"
     }
   ]
 }
