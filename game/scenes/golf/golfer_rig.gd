@@ -115,7 +115,7 @@ func _layout() -> void:
 		var sign_x := -1.0 if name == "l" else 1.0
 		var ankle := rest_point("foot_" + name)
 		ankle.x *= 1.22
-		_limb("thigh_" + name, "calf_" + name, ankle, _thigh_len, _shin_len, Vector3.FORWARD, Vector3.RIGHT)
+		_limb("thigh_" + name, "calf_" + name, ankle, _thigh_len, _shin_len, Vector3.FORWARD, Vector3.LEFT)
 		_fk("foot_" + name, Basis(Vector3.UP, sign_x * 0.13))
 		var grip := _grip + _shaft * (0.07 if sign_x == _body_pose.z else -0.035)
 		_limb("upperarm_" + name, "lowerarm_" + name, grip, _upper_len, _fore_len,

@@ -202,27 +202,35 @@ func _limb(upper: String, lower: String, target: Vector3, l1: float, l2: float, 
 	var a: int = _bone[upper]
 	var b: int = _bone[lower]
 	var root := _joint(upper)
-	var ik := _ik(root, target, l1, l2, pole)
-	var mid: Vector3 = ik[0]
-	var end: Vector3 = ik[1]
+	var offset := target - root
+	var reach := offset.length()
+	var axis := offset / reach if reach > 0.0 else Vector3.DOWN
+	var plane := _frame(axis, pole)  # X points toward the pole. Z stays defined even at full extension.
+	var distance := clampf(reach, absf(l1 - l2), l1 + l2)
+	# Project the upper segment onto the target axis. Equal lengths can fold exactly onto the root.
+	var along := 0.0 if distance == 0.0 else ((l1 - l2) * (l1 + l2) + distance * distance) / (2.0 * distance)
+	var bend := plane.x * sqrt(maxf(l1 * l1 - along * along, 0.0))
+	var upper_dir := axis * along + bend
+	var lower_dir := axis * (distance - along) - bend
 	var y0a := (_rest[a] as Transform3D).basis.y.normalized()
 	var y0b := (_rest[b] as Transform3D).basis.y.normalized()
 	var h0 := hinge_rest if hinge_rest != Vector3.ZERO else y0a.cross(y0b)
-	var h1 := (mid - root).cross(end - mid)
-	if h1.length() < 1e-4:
-		h1 = pole.cross(end - root)
-	var r1 := _frame(mid - root, h1) * _frame(y0a, h0).transposed()
+	var r1 := _frame(upper_dir, plane.z) * _frame(y0a, h0).transposed()
 	_pose[a] = Transform3D(r1 * (_rest[a] as Transform3D).basis, root)
-	var r2 := _frame(end - mid, h1) * _frame(y0b, h0).transposed()
+	var r2 := _frame(lower_dir, plane.z) * _frame(y0b, h0).transposed()
 	_pose[b] = Transform3D(r2 * (_rest[b] as Transform3D).basis, _joint(lower))
 
 
 static func _frame(y: Vector3, side: Vector3) -> Basis:
 	## Orthonormal frame with Y along `y` and X as close to `side` as it can be.
 	y = y.normalized()
-	var x := side - y * side.dot(y)
-	x = x.normalized() if x.length() > 1e-5 else y.cross(Vector3.FORWARD).normalized()
-	return Basis(x, y, x.cross(y))
+	var z := side.cross(y)
+	if z.length_squared() < 1e-8:
+		# Pick a perpendicular on the sagittal plane so both sides bend symmetrically.
+		var fallback := Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.UP
+		z = fallback.cross(y)
+	z = z.normalized()
+	return Basis(y.cross(z), y, z)
 
 
 func _apply_pose() -> void:
@@ -234,18 +242,6 @@ func _apply_pose() -> void:
 		var local: Transform3D = (_pose[parent] as Transform3D).affine_inverse() * (_pose[b] as Transform3D)
 		_skel.set_bone_pose_position(b, local.origin)
 		_skel.set_bone_pose_rotation(b, local.basis.get_rotation_quaternion())
-
-
-static func _ik(root: Vector3, target: Vector3, l1: float, l2: float, pole: Vector3) -> Array:
-	## Two-bone IK: returns [joint, end]; the joint bends toward `pole`.
-	var d := target - root
-	var dist := clampf(d.length(), absf(l1 - l2) + 0.01, l1 + l2 - 0.002)
-	var n := d.normalized() if d.length() > 1e-4 else Vector3.DOWN
-	var a := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
-	var h := sqrt(maxf(l1 * l1 - a * a, 0.0))
-	var pv := pole - n * pole.dot(n)
-	pv = pv.normalized() if pv.length() > 1e-4 else n.cross(Vector3.RIGHT).normalized()
-	return [root + n * a + pv * h, root + n * dist]
 
 
 # ---------------------------------------------------------------------- helpers ----
