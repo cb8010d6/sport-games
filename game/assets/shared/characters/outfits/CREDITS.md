@@ -6,7 +6,7 @@
 
 输入来自 [MakeHuman 官方系统素材包](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html)和 [MPFB 核心素材](https://static.makehumancommunity.org/mpfb/faq/use_in_closed_source.html)。
 系统素材的 CC0 声明署名为 Data Collection AB、Joel Palmius、Jonas Hauquier。样例使用 Blender 4.5.3 LTS、MPFB 2.0.18。
-复现命令为 `blender --background --python tools/blender/make_character.py -- skate 0`。按阵容塑形、拟合服装并烘焙遮罩后，只对服装、鞋和头发应用 LOD0 三角面上限，最后导出骨架和外置共享贴图。
+复现命令为 `blender --background --python tools/blender/make_character.py -- skate 0`。按阵容塑形、拟合服装并烘焙遮罩后，只对服装、鞋和头发应用 LOD0 三角面上限，最后导出骨架和外置共享贴图。头发、眉毛和睫毛以 0.35 的透明度阈值裁切，其余表面按不透明材质导出。
 
 | 文件 | 来源类型 | 原始页面 / 生成脚本 | 资产 ID / 标题 | 作者 | 许可 | 下载日期 | 原始文件名与 SHA-256 | 加工步骤（脚本 + 参数） |
 |---|---|---|---|---|---|---|---|---|

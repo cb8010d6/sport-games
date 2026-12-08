@@ -1,6 +1,7 @@
 """Validate the versioned roster and outfit inputs without running Blender."""
 
 import io
+import json
 import os
 import unittest
 from contextlib import redirect_stdout
@@ -58,6 +59,23 @@ class CharacterConfigTests(unittest.TestCase):
                 self.assertEqual(validate_outfit(outfit, sport, 4), outfit)
         self.assertEqual(ops_for(self.outfits["golf"], 2), ["cut_sleeves:forearm", "split:jacket,pants"])
         self.assertEqual(ops_for(self.outfits["golf"], 1), ["split:jacket,pants"])
+
+    def test_shared_model_uses_cutouts_only_for_hair_brows_and_lashes(self) -> None:
+        model = ROOT / "game/assets/shared/characters/outfits/skate/avatar0.gltf"
+        if os.environ.get("RS_SPARSE_ASSETS") == "1" and not model.is_file():
+            self.skipTest("The shared character model is absent from the sparse checkout")
+        avatar = load_configs()[0][0]
+        cutouts = {avatar["hair"], avatar["brows"], "eyelashes01"}
+        document = json.loads(model.read_text(encoding="utf-8"))
+        for mesh in document["meshes"]:
+            for primitive in mesh["primitives"]:
+                material = document["materials"][primitive["material"]]
+                with self.subTest(part=mesh["name"]):
+                    if mesh["name"] in cutouts:
+                        self.assertEqual(material.get("alphaMode"), "MASK")
+                        self.assertEqual(material.get("alphaCutoff"), 0.35)
+                    else:
+                        self.assertEqual(material.get("alphaMode", "OPAQUE"), "OPAQUE")
 
     def test_rejects_invalid_roster_fields_and_values(self) -> None:
         for key, value in (
