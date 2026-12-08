@@ -264,6 +264,7 @@ func _play_tick() -> void:
 			_shoot(p)
 		var motion_before := state.motion.mode
 		state.advance_tick(next_tick)
+		state.present_landing(not benchmark_mode)
 		if not benchmark_mode:
 			if not state.events.is_empty() and state.events[0].kind == RSGolfRules.Outcome.WATER:
 				_audio.splash()
@@ -652,6 +653,7 @@ func _results_process(delta: float) -> void:
 
 func _play_replay(p: Player, delta: float) -> void:
 	var state := _state(p)
+	state.visual.clear_landing()
 	var tape := state.replay
 	if not tape.player.sample(minf(phase_time, _replay_end) - _replay_at, RSGolfReplay.SPEED):
 		return
@@ -677,10 +679,7 @@ func _start_podium() -> void:
 		scores.append(p.score)
 	_podium.present(scores)
 	var away := course.tee_dir(hole_index).cross(Vector3.UP)
-	var at := course.pin_pos(hole_index) + away * 6.5
-	if course.surface.contains_xz(at.x, at.z):
-		at.y = course.surface.height_at(at.x, at.z)
-	_podium.global_position = at
+	var at := course.place_results_podium(_podium, course.pin_pos(hole_index) + away * 6.5, scores.size())
 	views.hide()
 	lobby_cam.current = true
 	lobby_cam.fov = 43.0
