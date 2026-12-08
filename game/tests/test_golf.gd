@@ -295,6 +295,7 @@ func _m2_checks() -> void:
 		"putt uses its own sensitivity and has no side spin")
 	for other: RSPartyGame.Player in _game.ordered():
 		other.fake = false
+	_early_reaction(p, state)
 	_game._play_process(float(RSGolfRules.HOLE_TICKS) * RSGolfGame.STEP)
 	_check(_game.card_elapsed == 0.0, "completed or capped players enter the scorecard")
 	for other: RSPartyGame.Player in _game.ordered():
@@ -321,15 +322,66 @@ func _m2_checks() -> void:
 			_prepare_contact(state, 1)
 		_game._play_process(RSGolfGame.STEP)
 		if hole == 1:
+			_check(state.reaction_move == RSGolferRig.Move.DISAPPOINTED and _game.card_elapsed == 0.0,
+				"cap starts a miss reaction without adding time to the hole")
+			var before_miss := state.rig.capture()
+			_game._play_process(RSGolferRig.MISS_SECONDS * 0.35)
+			var miss := state.rig.capture()
+			_check(miss[2].x > before_miss[2].x + 0.20 and miss[0].y < before_miss[0].y and _hands_on_club(state.rig),
+				"cap drops shoulders while keeping both hands on the club")
 			_game._play_process(RSGolfGame.CARD_SECONDS)
 			_game._play_process(RSGolfGame.NEXT_INTRO)
 	_check(_game.phase == RSPartyGame.Phase.RESULTS and state.motion.mode == RSGolfBall.Mode.HOLED
 		and _game._replay_at == RSGolfCamera.CUP_SECONDS and not _game.ui.results_panel.visible,
 		"final cup contact keeps its close-up before showing results")
+	var cup_start := state.rig.capture()
+	var score := state.rules.summary()
+	_game.phase_time = 0.42
+	_game._results_process(0.42)
+	_check(state.rig.capture()[0].y > cup_start[0].y + 0.32 and state.rules.summary() == score
+		and _game._replay_at == RSGolfCamera.CUP_SECONDS,
+		"celebration moves during the existing final close-up without changing the ledger or replay start")
+	_game.open_pause()
+	var pause_pose := state.rig.capture()
+	_game._results_process(0.32)
+	_check(get_tree().paused and state.rig.capture() == pause_pose, "pausing results freezes the close-up reaction")
+	_game.ui.pause.close()
 	_game.restart_round()
 	await _wait_phase(RSPartyGame.Phase.COUNTDOWN, 8)
 	_check(_game.intro_elapsed < 0.0 and _game.card_elapsed < 0.0 and _game.hole_index == 0
-		and _game.hole_tick == 0 and not state.armed and not state.requested, "restart resets presentation and input")
+		and _game.hole_tick == 0 and not state.armed and not state.requested and state.reaction_at < 0.0,
+		"restart resets presentation, input and reactions")
+
+
+func _early_reaction(p: RSPartyGame.Player, state: RSGolfState) -> void:
+	_game._round_started(_game.ordered())
+	_prepare_contact(state, 1)
+	_game._play_process(RSGolfGame.STEP)
+	var tee_stance := state.rig.global_transform
+	var at_cup := state.rig.capture()
+	var score := state.rules.summary()
+	_check(state.done and state.reaction_move == RSGolferRig.Move.CELEBRATE and _game.card_elapsed < 0.0,
+		"a player starts celebrating while other players stay in the hole")
+	_game._play_process(0.43)
+	_check(state.rig.capture()[0].y > at_cup[0].y + 0.32 and state.rig.global_transform == tee_stance
+		and _hands_on_club(state.rig), "an early finisher lifts the club in place with both hands")
+	_game._play_process(0.74)
+	_game._pose_rig(p)
+	var waiting := state.rig.capture()
+	_game._play_process(0.28)
+	_check(waiting != state.rig.capture() and state.reaction_progress(_game._pose_clock) == 1.0
+		and state.rig.global_transform == tee_stance and state.rules.summary() == score,
+		"celebration settles into animated waiting without changing the player's result")
+
+
+static func _hands_on_club(rig: RSGolferRig) -> bool:
+	var line := rig._club.position
+	for name in ["hand_l", "hand_r"]:
+		var wrist := rig._pose[rig._bone[name]] as Transform3D
+		var from_grip := wrist.origin - line
+		if from_grip.slide(rig._shaft).length() > 0.13 or absf(from_grip.dot(rig._shaft)) > 0.19:
+			return false
+	return true
 
 
 func _control_feedback(p: RSPartyGame.Player, state: RSGolfState) -> void:

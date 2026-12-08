@@ -189,6 +189,8 @@ var bot := RSGolfBot.new()
 var stance := Vector3.ZERO
 var putting_stroke := false
 var follow_start := 0.0
+var reaction_move := RSGolferRig.Move.WAIT
+var reaction_at := -1.0
 var camera := RSGolfCamera.new()
 var swing := RSGolfSwing.new()
 var stick := RSTiltStick.new()
@@ -236,6 +238,7 @@ func reset(pars: PackedInt32Array, slot: int) -> void:
 	bot_ticks = 0
 	_command_seq = 0
 	_shot = null
+	clear_reaction()
 	guide = Guide.AIM
 	guide_progress = 0.0
 
@@ -251,11 +254,28 @@ func start_hole(index: int, tee: Vector3, world: RSGolfWorld) -> bool:
 	replay.discard()
 	bot_ticks = 0
 	_shot = null
+	clear_reaction()
 	aim_preview.invalidate()
 	filtered_axes = Vector2.ZERO
 	notice = ""
 	notice_until = 0
 	return true
+
+
+func start_reaction(move: RSGolferRig.Move, at: float) -> void:
+	reaction_move = move
+	reaction_at = at
+
+
+func clear_reaction() -> void:
+	reaction_move = RSGolferRig.Move.WAIT
+	reaction_at = -1.0
+
+
+func reaction_progress(at: float) -> float:
+	if reaction_at < 0.0:
+		return 1.0
+	return clampf((at - reaction_at) / RSGolferRig.reaction_seconds(reaction_move), 0.0, 1.0)
 
 
 func arm(at_tick: int) -> void:

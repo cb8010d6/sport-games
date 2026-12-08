@@ -5,6 +5,7 @@ extends RefCounted
 const DEFAULT_FOV := 65.0
 const LANDING_SECONDS := 0.6
 const CUP_SECONDS := 1.0
+const CUP_AND_PLAYER_RANGE := 3.2 ## m; keep longer winning strokes at their original stance
 const LANDING_HINT_HEIGHT := 13.0 ## displayed HUD pixels, independent of render scale
 const LANDING_HINT_HALF_WIDTH := 7.0
 const LANDING_HINT_HALO := 2.5
@@ -151,7 +152,7 @@ func flyover(camera: Camera3D, surface: RSGolfSurface, tee: Vector3, pin: Vector
 
 
 func update(camera: Camera3D, surface: RSGolfSurface, at: Vector3, heading: Vector3,
-		motion: RSGolfBall, putting: bool, delta: float) -> void:
+		motion: RSGolfBall, putting: bool, delta: float, golfer := Vector3.INF) -> void:
 	var moving := motion.active()
 	if _was_moving and not moving:
 		_land_seconds = LANDING_SECONDS
@@ -163,6 +164,10 @@ func update(camera: Camera3D, surface: RSGolfSurface, at: Vector3, heading: Vect
 	if _cup_seconds > 0.0:
 		eye = at - heading * 1.6 + Vector3.UP * 1.1
 		target = at
+		if golfer.is_finite() and golfer.distance_squared_to(at) <= CUP_AND_PLAYER_RANGE * CUP_AND_PLAYER_RANGE:
+			var portrait := golfer + Vector3.UP * 0.78
+			target = at.lerp(portrait, 0.44)
+			eye = target - heading * 2.8 + heading.cross(Vector3.UP) * 1.1 + Vector3.UP * 1.5
 	elif motion.mode == RSGolfBall.Mode.FLIGHT:
 		var travel := Vector3(motion.velocity.x, 0.0, motion.velocity.z)
 		var direction := travel.normalized() if travel.length_squared() > 0.25 else heading

@@ -22,6 +22,7 @@ const PODIUM_STEPS := [[0.0, 0.74], [-1.55, 0.50], [1.55, 0.31]]
 const PODIUM_ENTRY := 1.6 ## seconds
 const FACE_OFFSET := 0.67 ## metres between the player's stance and the ball
 const FOLLOW_SECONDS := 0.52
+const IDLE_POSE_HZ := 30.0
 
 var course: RSGolfCourse
 var hole_index := 0
@@ -37,6 +38,7 @@ var _world: Node3D
 var _pars := PackedInt32Array()
 var _round_players: Array = []
 var _accumulator := 0.0
+var _pose_clock := 0.0 ## unaccelerated presentation seconds, frozen while paused
 var physics_world: RSGolfWorld
 var _aim_support := RSGolfWorldHit.new()
 var _audio: RSGolfAudio
@@ -111,6 +113,7 @@ func _prepare_first_hole() -> void:
 	hole_index = 0
 	hole_tick = 0
 	_accumulator = 0.0
+	_pose_clock = 0.0
 	_reset_presentation()
 	_configure_physics()
 
@@ -223,6 +226,7 @@ func _play_process(delta: float) -> void:
 		return
 	if phase != Phase.PLAY or get_tree().paused:
 		return
+	_pose_clock += delta
 	if card_elapsed >= 0.0:
 		card_elapsed += delta
 		if card_elapsed >= CARD_SECONDS or (card_elapsed >= CARD_MINIMUM and _all_confirmed()):
@@ -281,11 +285,14 @@ func _play_tick() -> void:
 			elif motion_before == RSGolfBall.Mode.FLIGHT and state.motion.mode == RSGolfBall.Mode.ROLL:
 				_audio.land()
 		state.rules.resolve_tick(next_tick, state.events)
+		var missed := false
 		if not state.events.is_empty():
 			match state.events[0].kind:
 				RSGolfRules.Outcome.WATER:
+					missed = true
 					_notice(state, tr("落水：罚 1 杆"))
 				RSGolfRules.Outcome.OB:
+					missed = true
 					_notice(state, tr("出界：罚 1 杆，原位重打"))
 		_capture_replay(state, next_tick)
 		state.after_tick()
@@ -294,7 +301,10 @@ func _play_tick() -> void:
 			_send_status(p)
 		if not was_done and state.done and state.motion.mode == RSGolfBall.Mode.HOLED:
 			just_holed = true
+			state.start_reaction(RSGolferRig.Move.CELEBRATE, _pose_clock)
 			_hole_popup(p)
+		elif missed or (not was_done and state.done):
+			state.start_reaction(RSGolferRig.Move.DISAPPOINTED, _pose_clock)
 		p.score = state.rules.score()
 		complete = complete and state.done
 	hole_tick = next_tick
@@ -345,6 +355,7 @@ func _player_button(p: Player, button: int, pressed: bool) -> void:
 			if state.guide == RSGolfState.Guide.AIM:
 				state.guide = RSGolfState.Guide.SWING
 			state.notice = ""
+			state.clear_reaction()
 			state.arm(hole_tick)
 			state.swing.begin(p.c, state.stroke_mode == RSGolfShot.Mode.PUTT)
 		elif not pressed and state.armed:
@@ -479,6 +490,7 @@ func _shoot(p: Player) -> void:
 		target = _aim_support.centre
 	var start := state.position
 	if state.launch(target, p.fake and putting):
+		state.clear_reaction()
 		var aim := _flat(target - start)
 		if aim.length_squared() > 0.001:
 			state.heading = aim.normalized()
@@ -522,9 +534,12 @@ func _move_rig(p: Player) -> void:
 func _pose_rig(p: Player) -> void:
 	var state := _state(p)
 	var move := RSGolferRig.Move.WAIT
-	var progress := 1.0
-	if state.done:
-		move = RSGolferRig.Move.CELEBRATE if state.motion.mode == RSGolfBall.Mode.HOLED else RSGolferRig.Move.DISAPPOINTED
+	var idle_clock := floorf(_pose_clock * IDLE_POSE_HZ) / IDLE_POSE_HZ
+	var progress := fposmod(idle_clock / RSGolferRig.IDLE_SECONDS + float(p.slot) * 0.17, 1.0)
+	var reaction := state.reaction_progress(_pose_clock)
+	if reaction < 1.0 and not state.armed and not state.requested:
+		move = state.reaction_move
+		progress = reaction
 	elif state.flying and state.motion.age_ticks <= FOLLOW_SECONDS * RSGolfRules.HZ:
 		progress = lerpf(state.follow_start, 1.0, float(state.motion.age_ticks) / (FOLLOW_SECONDS * RSGolfRules.HZ))
 		move = RSGolferRig.Move.PUTT if state.putting_stroke else RSGolferRig.Move.FOLLOW_THROUGH
@@ -532,10 +547,12 @@ func _pose_rig(p: Player) -> void:
 			progress = 0.5 + progress * 0.5
 	elif state.rules.ready():
 		state.stance = state.position
-		_move_rig(p)
-		state.rig.track_stroke(state.swing.pose_arc if state.armed or state.requested else 0.0,
-			state.swing.delivering, state.stroke_mode == RSGolfShot.Mode.PUTT, p.c.left_handed())
-		return
+		if state.armed or state.requested or state.stroke_mode == RSGolfShot.Mode.PUTT:
+			_move_rig(p)
+			state.rig.track_stroke(state.swing.pose_arc if state.armed or state.requested else 0.0,
+				state.swing.delivering, state.stroke_mode == RSGolfShot.Mode.PUTT, p.c.left_handed())
+			return
+		move = RSGolferRig.Move.ADDRESS
 	_move_rig(p)
 	state.rig.pose(move, progress, p.c.left_handed())
 
@@ -544,7 +561,7 @@ func _sync_ball(p: Player, delta := 0.0) -> void:
 	var state := _state(p)
 	var at := state.render_position(_accumulator / STEP)
 	state.camera.update(p.cam, course.surface, at, state.heading, state.motion,
-		state.stroke_mode == RSGolfShot.Mode.PUTT, delta)
+		state.stroke_mode == RSGolfShot.Mode.PUTT, delta, state.rig.global_position)
 	if phase == Phase.PLAY and card_elapsed < 0.0 and intro_elapsed < 0.0 and not p.fake and state.rules.ready():
 		var swing := state.swing.prediction(p.c) if state.armed else Vector3.ZERO
 		var estimate := swing if swing.x > 0.0 else Vector3.RIGHT
@@ -730,7 +747,10 @@ func _to_lobby() -> void:
 
 
 func _results_process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	if phase_time < _replay_at:
+		_pose_clock += delta
 		for p: Player in _round_players:
 			_sync_ball(p, delta)
 	elif phase_time < _podium_at:
@@ -788,11 +808,14 @@ func _start_podium() -> void:
 
 
 func _pose_podium() -> void:
-	var progress := smoothstep(0.0, PODIUM_ENTRY, phase_time - _podium_at)
+	var progress := clampf((phase_time - _podium_at) / PODIUM_ENTRY, 0.0, 1.0)
 	for i in _podium_order.size():
 		var p: Player = _podium_order[i]
+		var state := _state(p)
 		var move := RSGolferRig.Move.CELEBRATE if _podium.rank(i) == 1 else RSGolferRig.Move.WAIT
-		_state(p).rig.pose(move, progress, p.c.left_handed())
+		if move == RSGolferRig.Move.WAIT and state.reaction_move == RSGolferRig.Move.DISAPPOINTED and state.reaction_progress(_pose_clock) < 1.0:
+			move = RSGolferRig.Move.DISAPPOINTED
+		state.rig.pose(move, progress, p.c.left_handed())
 
 
 func _draw_hud(h: PlayerHud, p: Player, k: float) -> void:

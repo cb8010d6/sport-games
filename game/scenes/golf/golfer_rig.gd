@@ -1,8 +1,14 @@
 class_name RSGolferRig
 extends RSHumanRig
 ## The golfer faces the ball in body space. The shot travels across the player's stance.
+## The shared 58-09 pose data contains tennis gestures. Golf reactions retain the golf
+## rig's two-handed club targets and use procedural motion on its existing MPFB skeleton.
 
 enum Move { ADDRESS, BACKSWING, DELIVERY, FOLLOW_THROUGH, PUTT, WAIT, CELEBRATE, DISAPPOINTED }
+
+const IDLE_SECONDS := 2.6
+const CHEER_SECONDS := 0.96
+const MISS_SECONDS := 0.86
 
 const AVATARS := [
 	"res://assets/characters/golfer0.glb",
@@ -54,7 +60,15 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 	var shaft := Vector3(0.05, -1.0, -0.30)
 	var bend := 0.22
 	var turn := 0.0
+	if move >= Move.WAIT:
+		grip = Vector3(0.12, shoulder - 0.47, -0.39)
+		shaft = Vector3(0.08, -1.0, -0.28)
+		bend = 0.07
 	match move:
+		Move.ADDRESS:
+			var breath := sin(TAU * t)
+			grip.y += 0.012 * breath
+			bend += 0.018 * breath
 		Move.BACKSWING:
 			grip += Vector3(-0.41, 0.57, 0.06) * t
 			shaft = shaft.lerp(Vector3(-0.82, 0.63, 0.38), t)
@@ -72,16 +86,23 @@ func pose(move: Move, progress: float, left_handed: bool) -> void:
 			shaft.x += 0.58 * (t - 0.5)
 			bend = 0.35
 		Move.WAIT:
-			grip = Vector3(0.29, shoulder - 0.49, -0.16)
-			bend = 0.04
+			var sway := sin(TAU * t)
+			var breath := sin(TAU * t + PI * 0.25)
+			grip += Vector3(0.036 * sway, 0.024 * breath, -0.015 * sway)
+			bend += 0.034 * breath
+			turn = 0.10 * sway
 		Move.CELEBRATE:
-			grip = Vector3(0.29, shoulder - 0.49 + t * 0.71, -0.18)
-			shaft = Vector3(0.17, 0.94, 0.16)
-			bend = -0.07 * t
-			turn = 0.27 * t
+			var lift := smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.57, 1.0, t))
+			grip += Vector3(0.06, 0.40, -0.10) * lift
+			shaft = shaft.lerp(Vector3(0.20, -0.27, -0.95), lift)
+			bend -= 0.13 * lift
+			turn = 0.28 * lift
 		Move.DISAPPOINTED:
-			grip = Vector3(0.19, shoulder - 0.48 - t * 0.10, -0.19)
-			bend = 0.32 * t
+			var slump := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.52, 1.0, t))
+			grip += Vector3(-0.06, -0.085, -0.055) * slump
+			shaft = shaft.lerp(Vector3(0.12, -0.76, -0.64), slump)
+			bend += 0.31 * slump
+			turn = -0.13 * slump
 	grip.x *= side
 	shaft.x *= side
 	_grip = grip
@@ -104,6 +125,10 @@ func track_stroke(arc: float, delivering: bool, putting: bool, left_handed: bool
 		pose(Move.DELIVERY, 1.0 + arc, left_handed)
 	else:
 		pose(Move.BACKSWING, -arc, left_handed)
+
+
+static func reaction_seconds(move: Move) -> float:
+	return CHEER_SECONDS if move == Move.CELEBRATE else MISS_SECONDS
 
 
 func show_pose(frame: Array) -> void:
