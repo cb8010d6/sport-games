@@ -116,6 +116,16 @@ func _arm_reach(rig: RSHumanRig) -> void:
 			_check(wrist.distance_to(expected) < 0.0001, "%s reaches its clamped target at %f" % [hand, reach])
 			_check(absf(elbow.distance_to(shoulder) - rig._upper_len) < 0.0001
 				and absf(wrist.distance_to(elbow) - rig._fore_len) < 0.0001, "%s keeps both bone lengths" % hand)
+		var previous := Vector3.ZERO
+		var largest_step := 0.0
+		for step in range(-10, 11):
+			var target := shoulder + axis * 0.25 + Vector3.BACK * step * 0.0001
+			rig._limb(upper, lower, target, rig._upper_len, rig._fore_len, axis, Vector3.ZERO)
+			var elbow := rig._joint(lower)
+			if step > -10:
+				largest_step = maxf(largest_step, elbow.distance_to(previous))
+			previous = elbow
+		_check(largest_step < 0.005, "%s elbow stays continuous while crossing the pole" % hand)
 
 
 static func _jacket(rig: RSGolferRig) -> StandardMaterial3D:

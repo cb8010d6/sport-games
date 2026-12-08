@@ -12,6 +12,7 @@ const DRIVEN := ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"
 	"thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r",
 	"clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"]
 const SPLIT_LOD_BIAS := 0.4   ## earlier mesh LOD transitions with three or four views
+const POLE_BLEND_SINE := 0.1  ## within about 6 degrees of the reach axis the pole cannot resolve a stable elbow/knee
 
 var body := Node3D.new()
 
@@ -205,15 +206,25 @@ func _limb(upper: String, lower: String, target: Vector3, l1: float, l2: float, 
 	var offset := target - root
 	var reach := offset.length()
 	var axis := offset / reach if reach > 0.0 else Vector3.DOWN
-	var plane := _frame(axis, pole)  # X points toward the pole. Z stays defined even at full extension.
+	var y0a := (_rest[a] as Transform3D).basis.y.normalized()
+	var y0b := (_rest[b] as Transform3D).basis.y.normalized()
+	var pole_dir := pole.normalized()
+	var plane := _frame(axis, pole_dir)  # X points toward the pole. Z stays defined even at full extension.
+	var pole_sine := pole_dir.cross(axis).length()
+	if pole_sine < POLE_BLEND_SINE:
+		# Near parallel, tiny target movements can reverse the projected pole. Recover the rest
+		# bend under the posed parent, independently of frame order (including replay seeks).
+		var parent := _skel.get_bone_parent(a)
+		var parent_rot := (_pose[parent] as Transform3D).basis * (_rest[parent] as Transform3D).basis.inverse()
+		var rest_bend := _frame(axis, parent_rot * y0a).x
+		var turn := rest_bend.signed_angle_to(plane.x, axis) * smoothstep(0.0, POLE_BLEND_SINE, pole_sine)
+		plane = _frame(axis, rest_bend.rotated(axis, turn))
 	var distance := clampf(reach, absf(l1 - l2), l1 + l2)
 	# Project the upper segment onto the target axis. Equal lengths can fold exactly onto the root.
 	var along := 0.0 if distance == 0.0 else ((l1 - l2) * (l1 + l2) + distance * distance) / (2.0 * distance)
 	var bend := plane.x * sqrt(maxf(l1 * l1 - along * along, 0.0))
 	var upper_dir := axis * along + bend
 	var lower_dir := axis * (distance - along) - bend
-	var y0a := (_rest[a] as Transform3D).basis.y.normalized()
-	var y0b := (_rest[b] as Transform3D).basis.y.normalized()
 	var h0 := hinge_rest if hinge_rest != Vector3.ZERO else y0a.cross(y0b)
 	var r1 := _frame(upper_dir, plane.z) * _frame(y0a, h0).transposed()
 	_pose[a] = Transform3D(r1 * (_rest[a] as Transform3D).basis, root)
