@@ -68,13 +68,19 @@ func _rig() -> void:
 		rig.tint = red if index < 4 else blue
 		add_child(rig)
 		rigs.append(rig)
+		for bone_name: String in ["thigh_l", "thigh_r", "calf_l", "calf_r"]:
+			_check(rig._delta(bone_name).x.dot(Vector3.RIGHT) > 0.8, "%s faces outward at address" % bone_name)
 		var finite := true
+		var grip_error := 0.0
 		for move in RSGolferRig.Move.values():
 			for progress in [0.0, 0.5, 1.0]:
-				rig.pose(move, progress, false)
-				for bone_name in RSHumanRig.DRIVEN:
-					finite = finite and (rig._pose[rig._bone[bone_name]] as Transform3D).is_finite()
+				for left_handed: bool in [false, true]:
+					rig.pose(move, progress, left_handed)
+					for bone_name in RSHumanRig.DRIVEN:
+						finite = finite and (rig._pose[rig._bone[bone_name]] as Transform3D).is_finite()
+					grip_error = maxf(grip_error, _grip_error(rig, left_handed))
 		_check(finite, "avatar %d stays finite through every pose" % index)
+		_check(grip_error < 0.0001, "avatar %d keeps both palms on the handle through mirrored swings" % index)
 		rig.pose(RSGolferRig.Move.BACKSWING, 0.8, false)
 		var right := rig.capture()
 		rig.pose(RSGolferRig.Move.BACKSWING, 0.8, true)
@@ -82,6 +88,9 @@ func _rig() -> void:
 		rig.show_pose(right)
 		_check(rig.capture() == right, "avatar %d can restore its replay frame" % index)
 		_check(_jacket(rig) != null, "avatar %d has its own jacket material" % index)
+		_arm_reach(rig)
+	var frame := RSHumanRig._frame(Vector3.FORWARD, Vector3.FORWARD)
+	_check(is_equal_approx(frame.determinant(), 1.0) and frame.y == Vector3.FORWARD, "collinear frame retains its axis")
 	var first := _jacket(rigs[0])
 	var last := _jacket(rigs[4])
 	_check(first != null and last != null and first != last and first.albedo_color == red and last.albedo_color == blue,
@@ -89,6 +98,50 @@ func _rig() -> void:
 	for rig in rigs:
 		rig.queue_free()
 	await get_tree().process_frame
+
+
+static func _grip_error(rig: RSGolferRig, left_handed: bool) -> float:
+	var error := 0.0
+	for side: String in ["_l", "_r"]:
+		var wrist := (rig._to_body * rig._skel.get_bone_global_pose(rig._bone["hand" + side])).origin
+		var knuckle := (rig._to_body * rig._skel.get_bone_global_pose(rig._bone["middle_01" + side])).origin
+		var palm := wrist.lerp(knuckle, RSGolferRig.PALM_FRACTION)
+		var along := RSGolferRig.LOWER_GRIP if (side == "_l") == left_handed else RSGolferRig.UPPER_GRIP
+		var contact := rig._club.transform * (Vector3.DOWN * along)
+		error = maxf(error, palm.distance_to(contact))
+	return error
+
+
+func _arm_reach(rig: RSHumanRig) -> void:
+	for side: int in [-1, 1]:
+		var suffix := "_l" if side < 0 else "_r"
+		var upper := "upperarm" + suffix
+		var lower := "lowerarm" + suffix
+		var hand := "hand" + suffix
+		var shoulder := rig._joint(upper)
+		var axis := Vector3.RIGHT * side
+		var min_reach := absf(rig._upper_len - rig._fore_len)
+		var max_reach := rig._upper_len + rig._fore_len
+		for reach: float in [0.0, 0.25, max_reach, max_reach + 0.2]:
+			rig._limb(upper, lower, shoulder + axis * reach, rig._upper_len, rig._fore_len, axis, Vector3.ZERO)
+			rig._fk(hand, rig._delta(lower))
+			rig._apply_pose()
+			var elbow := (rig._to_body * rig._skel.get_bone_global_pose(rig._bone[lower])).origin
+			var wrist := (rig._to_body * rig._skel.get_bone_global_pose(rig._bone[hand])).origin
+			var expected := shoulder + (Vector3.DOWN if reach == 0.0 else axis) * clampf(reach, min_reach, max_reach)
+			_check(wrist.distance_to(expected) < 0.0001, "%s reaches its clamped target at %f" % [hand, reach])
+			_check(absf(elbow.distance_to(shoulder) - rig._upper_len) < 0.0001
+				and absf(wrist.distance_to(elbow) - rig._fore_len) < 0.0001, "%s keeps both bone lengths" % hand)
+		var previous := Vector3.ZERO
+		var largest_step := 0.0
+		for step in range(-10, 11):
+			var target := shoulder + axis * 0.25 + Vector3.BACK * step * 0.0001
+			rig._limb(upper, lower, target, rig._upper_len, rig._fore_len, axis, Vector3.ZERO)
+			var elbow := rig._joint(lower)
+			if step > -10:
+				largest_step = maxf(largest_step, elbow.distance_to(previous))
+			previous = elbow
+		_check(largest_step < 0.005, "%s elbow stays continuous while crossing the pole" % hand)
 
 
 static func _jacket(rig: RSGolferRig) -> StandardMaterial3D:
