@@ -68,6 +68,8 @@ class Visual extends RefCounted:
 	var _landing_color := Color.WHITE
 	var _landing_age := LANDING_SECONDS
 	var _landing_sand := false
+	var _grass_mesh := _grass_fragment()
+	var _sand_mesh := SphereMesh.new()
 
 	func _init(parent: Node3D, color: Color, layer: int) -> void:
 		_color = color
@@ -123,13 +125,35 @@ class Visual extends RefCounted:
 		landing.multimesh = MultiMesh.new()
 		landing.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		landing.multimesh.use_colors = true
-		landing.multimesh.mesh = BoxMesh.new()
+		landing.multimesh.mesh = _grass_mesh
 		landing.multimesh.instance_count = GRAINS
-		landing.material_override = tint
+		_sand_mesh.radius = 0.5
+		_sand_mesh.height = 0.83
+		_sand_mesh.radial_segments = 5
+		_sand_mesh.rings = 2
+		var fragments := StandardMaterial3D.new()
+		fragments.vertex_color_use_as_albedo = true
+		fragments.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fragments.cull_mode = BaseMaterial3D.CULL_DISABLED
+		fragments.roughness = 0.95
+		fragments.metallic_specular = 0.10
+		landing.material_override = fragments
 		landing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		landing.layers = layer
 		parent.add_child(landing)
 		reset()
+
+	static func _grass_fragment() -> ArrayMesh:
+		var blade := SurfaceTool.new()
+		blade.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# A taper and a slight bend make the grass read as a cutting from either side.
+		for point: Vector3 in [Vector3(-0.35, -0.48, 0.0), Vector3(0.28, -0.43, -0.05),
+				Vector3(-0.26, 0.05, 0.07), Vector3(0.22, 0.12, 0.18), Vector3(-0.04, 0.50, 0.36)]:
+			blade.add_vertex(point)
+		for index: int in [0, 2, 1, 1, 2, 3, 2, 4, 3]:
+			blade.add_index(index)
+		blade.generate_normals()
+		return blade.commit()
 
 	static func _material(color: Color) -> StandardMaterial3D:
 		var material := StandardMaterial3D.new()
@@ -168,7 +192,8 @@ class Visual extends RefCounted:
 
 	func show_landing(at: Vector3, normal: Vector3, sand: bool) -> void:
 		_landing_sand = sand
-		_landing_color = Color(0.82, 0.68, 0.46) if sand else Color(0.50, 0.68, 0.27)
+		_landing_color = Color(0.65, 0.51, 0.33) if sand else Color(0.34, 0.46, 0.20)
+		landing.multimesh.mesh = _sand_mesh if sand else _grass_mesh
 		_landing_basis = Basis(Quaternion(Vector3.UP, normal))
 		_landing_at = at + normal * 0.012
 		_landing_age = 0.0
@@ -216,15 +241,18 @@ class Visual extends RefCounted:
 		var age := _landing_age / LANDING_SECONDS
 		var outer := 0.56 if _landing_sand else 0.35
 		for i in GRAINS:
-			var angle := TAU * float(i) / GRAINS
+			var angle := TAU * float(i) / GRAINS + 0.16 * float(i % 3 - 1)
 			var speed := 0.67 + 0.11 * float(i % 4)
 			var radius := 0.035 + outer * age * speed
 			var up := 0.025 + (0.17 if _landing_sand else 0.13) * speed * sin(PI * age)
 			var offset := _landing_basis * Vector3(cos(angle) * radius, up, sin(angle) * radius)
-			var size := (0.025 if _landing_sand else 0.032) * (1.0 - 0.4 * age)
-			var shape := _landing_basis.rotated(_landing_basis.y, angle).scaled_local(Vector3(size, size * (1.0 if _landing_sand else 2.8), size))
+			var size := (0.024 if _landing_sand else 0.030) * (1.0 - 0.4 * age) * (0.82 + 0.24 * speed)
+			var tilt := (0.28 + 0.19 * float(i % 4) + 0.7 * age) * (-1.0 if i % 2 == 0 else 1.0)
+			var pose := _landing_basis * Basis(Vector3.UP, angle + 0.5 * age) * Basis(Vector3.BACK, tilt)
+			var shape := pose.scaled_local(Vector3(size, size * (0.92 if _landing_sand else 2.55), size))
 			landing.multimesh.set_instance_transform(i, Transform3D(shape, _landing_at + offset))
-			landing.multimesh.set_instance_color(i, Color(_landing_color, 0.90 * (1.0 - smoothstep(0.25, 1.0, age))))
+			var shade := _landing_color.darkened(0.16 * float(i % 4) / 3.0)
+			landing.multimesh.set_instance_color(i, Color(shade, 0.87 * (1.0 - smoothstep(0.25, 1.0, age))))
 
 	func _update_trail(at: Vector3) -> void:
 		var visible := 0
