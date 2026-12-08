@@ -1,6 +1,7 @@
 class_name RSTableTennisCourt
 extends Node3D
 ## Placeholder world for two maps. Table dimensions match the flight model in metres.
+## The paddles double as podium stand-ins (with a player tag) until T5 adds characters.
 
 const MAPS := [
 	{"name": "俱乐部训练馆", "en": "Club Training Hall", "desc": "室内乒乓球训练场"},
@@ -11,9 +12,14 @@ const NET_THICKNESS := 0.015 ## m of rendered mesh
 const LINE_WIDTH := 0.020 ## m
 const RACKET_HEIGHT := 1.06 ## m above the floor
 const STANCE_DEPTH := 1.77 ## m from the net
+const PODIUM_AT := Vector3(2.9, 0.0, 0.0) ## m, beside the table, facing +X
+const MARKER_HEIGHT := 1.05 ## m above a podium step
+const TAG_HEIGHT := 0.32 ## m above the paddle
 
 var ball: MeshInstance3D
+var podium: RSPodium
 var _rackets: Array[Node3D] = []
+var _tags: Array[Label3D] = []
 
 
 func build(index: int) -> void:
@@ -56,6 +62,17 @@ func build(index: int) -> void:
 		model.material_override = _material(RSTeams.color(RSTableTennisRules.side_of(player)))
 		paddle.add_child(model)
 		_rackets.append(paddle)
+		var tag := Label3D.new()
+		tag.position = Vector3.UP * TAG_HEIGHT
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+		tag.font = RSUi.font_bold()
+		tag.font_size = 72
+		tag.pixel_size = 0.0025
+		tag.outline_size = 12
+		tag.visible = false
+		paddle.add_child(tag)
+		_tags.append(tag)
 	var sphere := SphereMesh.new()
 	var radius := RSBallFlight.ball_table_tennis().radius
 	sphere.radius = radius
@@ -81,14 +98,47 @@ func build(index: int) -> void:
 	add_child(lamp)
 
 
+func build_podium(font: Font) -> void:
+	podium = RSPodium.new()
+	add_child(podium)
+	podium.configure([[0.0, 0.62], [-1.3, 0.42], [1.3, 0.26]], Vector2(1.05, 1.0), Vector3(2.5, 0.0, 0.2), 1.2, font, 0.05)
+	podium.position = PODIUM_AT
+	podium.rotation.y = PI * 0.5
+
+
 func sync(match_state: RSTableTennisMatch) -> void:
-	ball.position = match_state.render_ball()
+	show_frame(match_state.render_ball(), match_state.runners)
+	for player in mini(_rackets.size(), match_state.runners.size()):
+		_rackets[player].rotation.z = 0.20 * RSTableTennisMatch.side_sign(player) if match_state.can_receive(player) else 0.0
+
+
+func show_frame(at: Vector3, runners: PackedFloat32Array) -> void:
+	## Place the ball and paddles in play positions (live play and the results replay).
+	ball.visible = true
+	ball.position = at
 	for player in _rackets.size():
 		var paddle := _rackets[player]
-		paddle.visible = player < match_state.runners.size()
+		paddle.visible = player < runners.size()
+		_tags[player].visible = false
 		if paddle.visible:
-			paddle.position.x = match_state.runners[player]
-			paddle.rotation.z = 0.20 * RSTableTennisMatch.side_sign(player) if match_state.can_receive(player) else 0.0
+			paddle.position = Vector3(runners[player], RACKET_HEIGHT, STANCE_DEPTH * RSTableTennisMatch.side_sign(player))
+			paddle.rotation = Vector3.ZERO
+
+
+func show_podium(spots: Array[Vector3], tags: PackedStringArray, look_from: Vector3) -> void:
+	## Stand participant i's paddle (its team colour) on spots[i] with tags[i] above it. Both
+	## arrays are in participant order, so the caller maps each participant to its podium spot.
+	ball.visible = false
+	for player in _rackets.size():
+		var paddle := _rackets[player]
+		paddle.visible = player < spots.size()
+		if not paddle.visible:
+			continue
+		paddle.global_position = spots[player] + Vector3.UP * MARKER_HEIGHT
+		paddle.look_at(Vector3(look_from.x, paddle.global_position.y, look_from.z))
+		_tags[player].text = tags[player]
+		_tags[player].modulate = RSUi.TEXT
+		_tags[player].visible = true
 
 
 static func _material(color: Color) -> StandardMaterial3D:
