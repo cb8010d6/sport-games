@@ -246,10 +246,16 @@ def texture_names() -> dict[str, str]:
     return names
 
 
-def stage_character(raw: Path, ready: Path, names: dict[str, str], materials: list[str]) -> int:
+def stage_character(raw: Path, ready: Path, names: dict[str, str], materials: list[str], cutouts: set[str]) -> int:
     document = json.loads(raw.read_text(encoding="utf-8"))
     if not set(materials) <= {material.get("name") for material in document["materials"]}:
         raise ValueError(f"{raw.stem}: exported model is missing a recolorable material")
+    # MPFB connects texture alpha on every surface. Only these three fitted meshes use cutouts.
+    masked = {p["material"] for mesh in document["meshes"] if mesh["name"] in cutouts for p in mesh["primitives"]}
+    for index, material in enumerate(document["materials"]):
+        material["alphaMode"] = "MASK" if index in masked else "OPAQUE"
+        if index in masked:
+            material["alphaCutoff"] = 0.35  # Match RSHumanRig's in-game hair, brow and lash coverage.
     textures = ready.parents[2] / "textures"
     textures.mkdir(parents=True, exist_ok=True)
     for image in document["images"]:
@@ -338,7 +344,7 @@ def export_avatar(avatar: dict, outfit: dict, raw: Path, ready: Path) -> int:
         filepath=str(raw), export_format="GLTF_SEPARATE", use_selection=True, export_apply=True,
         export_animations=False, export_yup=True, export_image_format="AUTO", export_texture_dir=str(TEXTURE_URI_DIR),
     )
-    count = stage_character(raw, ready, texture_names(), outfit["materials"])
+    count = stage_character(raw, ready, texture_names(), outfit["materials"], {avatar["hair"], avatar["brows"], "eyelashes01"})
     if count > MAX_TRIANGLES:
         raise ValueError(f"{raw.stem}: exported {count} triangles (maximum {MAX_TRIANGLES})")
     return count

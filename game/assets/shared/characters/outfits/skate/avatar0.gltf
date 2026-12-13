@@ -1136,7 +1136,7 @@
   ],
   "materials": [
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "OPAQUE",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1153,7 +1153,7 @@
       }
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "MASK",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1170,10 +1170,11 @@
         },
         "metallicFactor": 0,
         "roughnessFactor": 0.699999988079071
-      }
+      },
+      "alphaCutoff": 0.35
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "MASK",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1187,10 +1188,11 @@
         },
         "metallicFactor": 0,
         "roughnessFactor": 0.699999988079071
-      }
+      },
+      "alphaCutoff": 0.35
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "OPAQUE",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1207,7 +1209,7 @@
       }
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "OPAQUE",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1227,7 +1229,7 @@
       }
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "OPAQUE",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1244,7 +1246,7 @@
       }
     },
     {
-      "alphaMode": "BLEND",
+      "alphaMode": "MASK",
       "doubleSided": true,
       "extensions": {
         "KHR_materials_clearcoat": {
@@ -1258,7 +1260,8 @@
         },
         "metallicFactor": 0,
         "roughnessFactor": 0.699999988079071
-      }
+      },
+      "alphaCutoff": 0.35
     }
   ],
   "meshes": [
