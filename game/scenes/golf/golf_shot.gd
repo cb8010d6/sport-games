@@ -5,6 +5,8 @@ extends RefCounted
 
 const PUTT_REACH := 20.0  ## m, only on green/fringe/fairway
 const PUTT_END_SPEED := 0.55  ## m/s in the analytic flat/slope energy estimate
+const PUTT_TAP_SPEED := 0.08 ## m/s, just above the live ball's rest threshold
+const PUTT_ARRIVAL_RATE := 0.45 ## 1/s, lowers the intended arrival speed on short manual putts
 const REACHES := [60.0, 120.0, 220.0]  ## m; retain the M1 temporary button cycle
 const ANGLES := [48.0, 32.0, 12.0]  ## degrees above horizontal
 const GRAVITY := 9.81  ## m/s²
@@ -20,7 +22,7 @@ var rolling := false
 
 
 func aim(world: RSGolfWorld, from: Vector3, target: Vector3, reach_index: int,
-		mode := -1, side_spin := 0.0) -> bool:
+		mode := -1, side_spin := 0.0, manual := false) -> bool:
 	velocity = Vector3.ZERO
 	spin = Vector3.ZERO
 	rolling = false
@@ -40,8 +42,9 @@ func aim(world: RSGolfWorld, from: Vector3, target: Vector3, reach_index: int,
 	if rolling:
 		var normal := world.surface.geometric_normal_at(from.x, from.z)
 		var friction: float = RSGolfBall.RESISTANCE[lie]
-		var energy := 2.0 * friction * distance + 2.0 * GRAVITY * (target.y - from.y) + PUTT_END_SPEED * PUTT_END_SPEED
-		velocity = direction.slide(normal).normalized() * sqrt(maxf(PUTT_END_SPEED * PUTT_END_SPEED, energy))
+		var arrival := clampf(distance * PUTT_ARRIVAL_RATE, PUTT_TAP_SPEED, PUTT_END_SPEED) if manual else PUTT_END_SPEED
+		var energy := 2.0 * friction * distance + 2.0 * GRAVITY * (target.y - from.y) + arrival * arrival
+		velocity = direction.slide(normal).normalized() * sqrt(maxf(PUTT_TAP_SPEED * PUTT_TAP_SPEED if manual else arrival * arrival, energy))
 		return true
 	var angle := deg_to_rad(35.0 if mode == Mode.CHIP else float(angles[reach_index]))
 	var height := float(target.y) - from.y
@@ -64,3 +67,9 @@ func aim(world: RSGolfWorld, from: Vector3, target: Vector3, reach_index: int,
 
 static func is_puttable(lie: int) -> bool:
 	return lie in [RSGolfCourse.Lie.GREEN, RSGolfCourse.Lie.FRINGE, RSGolfCourse.Lie.FAIRWAY]
+
+
+static func manual_target(world: RSGolfWorld, from: Vector3, heading: Vector3, distance: float,
+		shot: Vector3, support: RSGolfWorldHit) -> Vector3:
+	var target := from + heading.rotated(Vector3.UP, shot.y) * distance * shot.x
+	return support.centre if world.support(target, RSGolfBall.RADIUS, support) else target
