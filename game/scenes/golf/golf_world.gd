@@ -208,6 +208,10 @@ func _water(start: Vector3, end: Vector3, radius: float, out: RSGolfWorldHit) ->
 
 
 func _trees(start: Vector3, end: Vector3, radius: float, canopy: PackedByteArray, out: RSGolfWorldHit) -> void:
+	var min_x := minf(start.x, end.x)
+	var max_x := maxf(start.x, end.x)
+	var min_z := minf(start.z, end.z)
+	var max_z := maxf(start.z, end.z)
 	var pad := _tree_radius + radius
 	var minimum := Vector2i(floori((minf(start.x, end.x) - pad) / TREE_CELL), floori((minf(start.z, end.z) - pad) / TREE_CELL))
 	var maximum := Vector2i(floori((maxf(start.x, end.x) + pad) / TREE_CELL), floori((maxf(start.z, end.z) + pad) / TREE_CELL))
@@ -221,6 +225,10 @@ func _trees(start: Vector3, end: Vector3, radius: float, canopy: PackedByteArray
 				var row: Array = trees[index]
 				var ground: Vector3 = row[0]
 				var centre: Vector3 = row[1]
+				var extent := maxf(float(row[2]), float(row[3])) + radius
+				if maxf(ground.x, centre.x) + extent < min_x or minf(ground.x, centre.x) - extent > max_x \
+						or maxf(ground.z, centre.z) + extent < min_z or minf(ground.z, centre.z) - extent > max_z:
+					continue
 				if canopy[index] == 0:
 					var axes := Vector3(float(row[2]) + radius, float(row[2]) / 0.8 + radius, float(row[2]) + radius)
 					if _interval.ellipsoid(start, end, centre, axes) and _interval.clip_y(start, end, ground.y + float(row[4]) * 0.3 - radius, false):

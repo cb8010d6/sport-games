@@ -46,8 +46,16 @@ func first_exit(start: Vector3, end: Vector3) -> float:
 	if not start.is_finite() or not end.is_finite() or _surface == null:
 		push_error("RSGolfBounds: finite cast on built bounds required")
 		return NAN
-	if not contains(start):
+	if not _surface.contains_xz(start.x, start.z):
 		return 0.0
+	var nearest_squared := _distance_squared(start)
+	if nearest_squared > RADIUS * RADIUS:
+		return 0.0
+	# Distance to a segment can increase by at most the length travelled. This entire
+	# sweep stays in the starting capsule and the convex terrain rectangle.
+	var flat_length := Vector2(float(end.x) - start.x, float(end.z) - start.z).length()
+	if flat_length < RADIUS - sqrt(nearest_squared) and _surface.contains_xz(end.x, end.z):
+		return INF
 	for i in _starts.size():
 		var a := Vector3(_starts[i].x, 0.0, _starts[i].y)
 		var b := Vector3(_ends[i].x, 0.0, _ends[i].y)

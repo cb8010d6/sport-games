@@ -26,23 +26,27 @@ const MARGIN := 170.0            ## terrain beyond the features' bounds
 const OB_FROM_FAIRWAY := 62.0    ## further than this from every fairway and green = out of bounds
 const CUP_R := 0.054
 const TREE_DIR := "res://assets/golf/trees/"
+const PODIUM_BASE_NAME := "GolfTerrainSupport"
+const PODIUM_EDGE := 0.32
+const PODIUM_GROUND_CLEARANCE := 0.06
+const PODIUM_GROUND_OVERLAP := 0.10
 
 const MAPS := [
 	{"name": "海岸林克斯", "en": "Coastal Links", "links": true,
 		"desc": "海边的林克斯球场：起伏的沙丘、深草、风大，球落地会滚很远。",
 		"hdri": "res://assets/polyhaven/hdris/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
-		"sky_energy": 1.0, "sky_rot": 0.6, "exposure": 0.95, "ambient": 0.9,
-		"fog": Color(0.72, 0.8, 0.88), "fog_density": 0.0009,
-		"sun_az": 215.0, "sun_el": 38.0, "sun_color": Color(1.0, 0.96, 0.9), "sun_energy": 1.5, "shadow_blur": 1.2,
+		"sky_energy": 1.08, "sky_rot": 0.6, "exposure": 0.91, "ambient": 0.85,
+		"fog": Color(0.66, 0.78, 0.87), "fog_density": 0.0009, "fog_sun": 0.18,
+		"sun_az": 215.0, "sun_el": 37.0, "sun_color": Color(1.0, 0.96, 0.91), "sun_energy": 1.55, "shadow_blur": 1.2,
 		"rough": "withered_grass", "sand": "coast_sand_01", "trees": ["fir_b", "fir_c", "island02"],
 		"tree_density": 0.28, "wind": [3.0, 7.5], "ambience": "links_amb", "tee_color": Color(0.95, 0.95, 0.92),
 		"grass": Color(0.27, 0.42, 0.14), "green": Color(0.2, 0.43, 0.13), "rough_tint": Color(0.75, 0.72, 0.5)},
 	{"name": "夕阳庄园", "en": "Sunset Parkland", "links": false,
 		"desc": "林木环绕的庄园球场：成片的树林、湖泊和小溪，傍晚的阳光。",
 		"hdri": "res://assets/polyhaven/hdris/belfast_sunset_puresky/belfast_sunset_puresky_4k.hdr",
-		"sky_energy": 1.0, "sky_rot": 2.3, "exposure": 1.0, "ambient": 0.7,
-		"fog": Color(0.95, 0.75, 0.55), "fog_density": 0.0012,
-		"sun_az": 290.0, "sun_el": 13.0, "sun_color": Color(1.0, 0.72, 0.45), "sun_energy": 1.7, "shadow_blur": 1.6,
+		"sky_energy": 0.92, "sky_rot": 2.3, "exposure": 0.96, "ambient": 0.72,
+		"fog": Color(0.93, 0.70, 0.50), "fog_density": 0.00115, "fog_sun": 0.42,
+		"sun_az": 290.0, "sun_el": 11.0, "sun_color": Color(1.0, 0.67, 0.38), "sun_energy": 1.82, "shadow_blur": 1.6,
 		"rough": "leafy_grass", "sand": "playground_sand", "trees": ["jacaranda", "island01", "fir_a", "fir_b"],
 		"tree_density": 0.62, "wind": [0.5, 4.0], "ambience": "park_amb", "tee_color": Color(0.2, 0.45, 0.95),
 		"grass": Color(0.24, 0.43, 0.12), "green": Color(0.19, 0.45, 0.12), "rough_tint": Color(0.5, 0.62, 0.3)},
@@ -108,6 +112,8 @@ var _noise := FastNoiseLite.new()
 var _noise2 := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 var _flags: Array[Node3D] = []
+var _water_materials: Array[ShaderMaterial] = []
+var _tree_materials: Array[ShaderMaterial] = []
 
 
 func _init(i: int = 0) -> void:
@@ -125,6 +131,7 @@ func _init(i: int = 0) -> void:
 
 func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
+	add_to_group(RSSettings.QUALITY_GROUP)
 	_layout_holes()
 	_rasterize()
 	_build_heights()
@@ -136,7 +143,9 @@ func _ready() -> void:
 	_build_terrain_meshes()
 	_build_water()
 	_build_trees()
+	RSGolfScenery.add_horizon(self, Rect2(_x0, _z0, _sw * SDF, _sh * SDF), map["links"], sea_level)
 	_build_hole_furniture()
+	apply_quality()
 	RSGolfBoundary.build(self, surface, bounds, routes)
 	print("[golf] course %s built in %d ms, %d trees" % [map["en"], Time.get_ticks_msec() - t0, trees.size()])
 
@@ -484,6 +493,63 @@ func normal_at(x: float, z: float) -> Vector3:
 	return surface.normal_at(x, z)
 
 
+func place_results_podium(podium: RSPodium, at: Vector3, players: int) -> Vector3:
+	## Elevate the steps above the terrain and put a visual footing beneath the entire stage.
+	var frame := Transform3D(podium.global_basis, Vector3(at.x, 0.0, at.z))
+	var footprint := Rect2(Vector2(at.x, at.z), Vector2.ZERO)
+	var step_bottom := 0.0
+	for child: Node in podium.get_children():
+		var part := child as MeshInstance3D
+		if part == null or part.name == PODIUM_BASE_NAME or not part.visible:
+			continue
+		var box := frame * part.transform * part.get_aabb()
+		footprint = footprint.expand(Vector2(box.position.x, box.position.z))
+		footprint = footprint.expand(Vector2(box.end.x, box.end.z))
+		step_bottom = minf(step_bottom, box.position.y)
+	# The fourth-place player can stand at podium level without a mesh under their feet.
+	for i in players:
+		var spot := frame * podium.to_local(podium.spot(i))
+		footprint = footprint.expand(Vector2(spot.x, spot.z))
+	footprint = footprint.grow(PODIUM_EDGE)
+	var terrain := _podium_terrain_range(footprint)
+	at.y = terrain.y + PODIUM_GROUND_CLEARANCE - step_bottom
+	podium.global_position = at
+
+	var base := podium.get_node_or_null(PODIUM_BASE_NAME) as MeshInstance3D
+	if base == null:
+		base = MeshInstance3D.new()
+		base.name = PODIUM_BASE_NAME
+		base.mesh = BoxMesh.new()
+		var stone := StandardMaterial3D.new()
+		stone.albedo_color = Color(0.37, 0.37, 0.33) if map["links"] else Color(0.27, 0.30, 0.26)
+		stone.roughness = 0.89
+		base.material_override = stone
+		podium.add_child(base)
+	var bottom := terrain.x - PODIUM_GROUND_OVERLAP
+	var centre := footprint.get_center()
+	(base.mesh as BoxMesh).size = Vector3(footprint.size.x, at.y - bottom, footprint.size.y)
+	base.global_transform = Transform3D(Basis.IDENTITY, Vector3(centre.x, (at.y + bottom) * 0.5, centre.y))
+	return at
+
+
+func _podium_terrain_range(footprint: Rect2) -> Vector2:
+	# Each piece of the rendered surface is linear within its triangle. Bounding by the
+	# vertices of the footprint's cells also includes the stitched half-metre green patches.
+	var last := surface.cells - Vector2i.ONE
+	var low_cell := Vector2i(((footprint.position - surface.origin) / CELL).floor()).clamp(Vector2i.ZERO, last)
+	var high_cell := Vector2i(((footprint.end - surface.origin) / CELL).floor()).clamp(Vector2i.ZERO, last)
+	var heights := Vector2(INF, -INF)
+	for z in range(low_cell.y, high_cell.y + 1):
+		for x in range(low_cell.x, high_cell.x + 1):
+			var triangles := surface.cell_triangles(Vector2i(x, z))
+			for triangle in range(triangles.x, triangles.x + triangles.y):
+				for corner in 3:
+					var y := surface.triangle_vertex(triangle, corner).y
+					heights.x = minf(heights.x, y)
+					heights.y = maxf(heights.y, y)
+	return heights
+
+
 func water_level_at(x: float, z: float) -> float:
 	## Water surface over a pond (or the sea), -INF where there is none.
 	if _field(_water, x, z) < 1.0:
@@ -551,35 +617,50 @@ static func _enc(d: float) -> int:
 
 
 func _build_water() -> void:
-	var sh := preload("res://shaders/sea.gdshader")
+	var links: bool = map["links"]
+	var pond := ShaderMaterial.new()
+	pond.shader = preload("res://shaders/golf_water.gdshader")
+	pond.set_shader_parameter("wave_size", 0.72 if links else 0.55)
+	pond.set_shader_parameter("wave_strength", 0.70 if links else 0.54)
+	pond.set_shader_parameter("clear_depth", 1.55)
+	pond.set_shader_parameter("deep_color", Color(0.037, 0.14, 0.15) if links else Color(0.052, 0.15, 0.12))
+	pond.set_shader_parameter("shallow_color", Color(0.21, 0.37, 0.31) if links else Color(0.24, 0.32, 0.21))
+	pond.set_shader_parameter("shore_foam", 0.11 if links else 0.045)
+	_water_materials.append(pond)
 	for w: Array in water_levels:
 		var r: Vector2 = w[1]
-		var m := ShaderMaterial.new()
-		m.shader = sh
-		m.set_shader_parameter("wave_scale", 0.35)
-		m.set_shader_parameter("clear_depth", 1.6)
-		m.set_shader_parameter("deep_color", Color(0.02, 0.06, 0.05))
-		m.set_shader_parameter("shallow_color", Color(0.12, 0.24, 0.18))
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(r.x, r.y) * 2.0 + Vector2(16, 16)
 		mi.mesh = pm
-		mi.material_override = m
+		mi.material_override = pond
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.transform = Transform3D(Basis(Vector3.UP, -float(w[2])), Vector3((w[0] as Vector2).x, w[3], (w[0] as Vector2).y))
 		add_child(mi)
-	if map["links"]:
-		var m := ShaderMaterial.new()
-		m.shader = sh
+	if links:
+		var coast := ShaderMaterial.new()
+		coast.shader = pond.shader
+		coast.set_shader_parameter("wave_size", 3.9)
+		coast.set_shader_parameter("wave_strength", 1.05)
+		coast.set_shader_parameter("clear_depth", 3.4)
+		coast.set_shader_parameter("shore_foam", 0.55)
+		_water_materials.append(coast)
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
 		pm.size = Vector2(6000, 6000)
 		pm.subdivide_width = 0
 		mi.mesh = pm
-		mi.material_override = m
+		mi.material_override = coast
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = Vector3(_x0 - 2700.0, sea_level, _z0 + _sh * 0.5)
 		add_child(mi)
+
+
+func apply_quality() -> void:
+	for water: ShaderMaterial in _water_materials:
+		water.set_shader_parameter("fine_ripples", RSSettings.quality >= 1)
+	for tree: ShaderMaterial in _tree_materials:
+		tree.set_shader_parameter("frame_reprojection", RSSettings.quality >= 1)
 
 
 # ------------------------------------------------------------------------- trees ----
@@ -631,12 +712,14 @@ func _tree_multimesh(kind: String, spots: Array) -> void:
 	var width: float = meta["width"]
 	var height: float = meta["height"]
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/impostor.gdshader")
+	mat.shader = preload("res://shaders/golf_tree_impostor.gdshader")
 	mat.set_shader_parameter("albedo_atlas", load(TREE_DIR + kind + "_albedo.png"))
 	mat.set_shader_parameter("normal_atlas", load(TREE_DIR + kind + "_normal.png"))
 	mat.set_shader_parameter("frames", float(meta["frames"]))
 	mat.set_shader_parameter("radius", radius)
 	mat.set_shader_parameter("centre_up", centre_up)
+	mat.set_shader_parameter("backlight_color", Color(0.66, 0.68, 0.38) if map["links"] else Color(0.78, 0.64, 0.30))
+	_tree_materials.append(mat)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -819,16 +902,16 @@ func setup_environment(parent: Node) -> DirectionalLight3D:
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.4
 	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.24
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.25
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
 	env.adjustment_contrast = 1.04
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_light_color = map["fog"]
-	env.fog_sun_scatter = 0.35
+	env.fog_sun_scatter = map["fog_sun"]
 	env.fog_density = map["fog_density"]
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.5

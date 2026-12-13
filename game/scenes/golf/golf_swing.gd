@@ -1,60 +1,65 @@
 class_name RSGolfSwing
 extends RefCounted
-## Owns one B hold and its post-release window. All sample times use the hub clock.
+## One tap captures the address pose. The first takeaway defines the swing plane in that
+## grip's frame. A swept return through the ball triggers one stroke at impact speed.
 
-const MIN_HOLD := 0.15 ## seconds
-const MAX_HOLD := 4.0
-const MAX_SILENCE := 0.3
-const RELEASE_WAIT := 0.25
-const FULL_START := 4.0 ## rad/s
-const PUTT_START := 0.8
-const FORWARD_AXIS := 0.65
-const MAX_TWIST := PI / 6.0 ## radians
-const ANIMATION_ARC := 1.4 ## rad of tracked controller travel
+enum Failure { NONE, MISSED, SLOW, STALE, CANCELLED, NO_TARGET }
+
+const MAX_SILENCE := 0.3 ## seconds between fresh samples
+const MAX_BATCH_SPAN := 0.1
+const FULL_START := 2.8 ## rad/s at impact
+const FULL_MAX := 12.0
+const PUTT_START := 0.48
+const PUTT_MAX := 4.0
+const FULL_TAKEAWAY := 0.13 ## rad, minimum deliberate backswing
+const PUTT_TAKEAWAY := 0.035
+const FULL_ARC := 1.20 ## rad per full backswing/follow-through pose
+const PUTT_ARC := 0.38
+const CLUB_LENGTH := 0.85 ## m from grip to clubhead
+const FACE_REACH := 0.043 + RSGolfBall.RADIUS ## half the clubface plus the physical ball radius
+const MAX_TWIST := PI / 6.0
+const MAX_YAW := deg_to_rad(5.0)
+const MAX_PUTT_YAW := deg_to_rad(2.5)
 const MAX_SIDE_SPIN := 60.0 ## rad/s
 
 var output := Vector3.ZERO ## power, yaw (rad), side spin (rad/s)
+var failure := Failure.NONE
 var power_preview := 0.0
-var backswing := 0.0 ## normalized from the recent signed controller motion
+var pose_arc := 0.0 ## -1 = backswing, 0 = address, +1 = follow-through
 var delivering := false
-var _detector: RSSwingDetector
-var _candidate: Dictionary = {}
+var _armed := false
 var _putt := false
-var _age := 0.0
 var _quiet := 0.0
-var _pressed_at := 0.0
 var _latest_sample := 0.0
-var _released_at := INF
-var _roll_start := 0.0
-var _twist := 0.0
+var _address_inverse := Quaternion.IDENTITY
+var _axis := Vector3.ZERO
+var _previous_tip := Vector3.FORWARD
+var _previous_pose := Quaternion.IDENTITY
+var _previous_rate := 0.0
+var _rate := 0.0
 
 
 func active() -> bool:
-	return _detector != null
+	return _armed
 
 
 func begin(controller: RSController, putt: bool) -> void:
 	cancel()
 	_putt = putt
-	_age = 0.0
-	_quiet = 0.0
-	_pressed_at = controller.sample_time
-	_latest_sample = _pressed_at
-	_released_at = INF
-	_roll_start = controller.motion_roll()
-	_detector = RSSwingDetector.new()
-	_detector.start_rate = PUTT_START if putt else FULL_START
-	_detector.end_rate = 0.25 if putt else 1.5
-	_detector.swing_finished.connect(_on_finished)
+	_latest_sample = controller.sample_time
+	var address := controller.motion_orientation()
+	if controller.history_size() == 0 or not is_finite(_latest_sample) or not address.is_normalized():
+		_fail(Failure.STALE)
+		return
+	_address_inverse = address.inverse()
+	_armed = true
 
 
 func feed(controller: RSController, count: int) -> void:
-	if not active():
+	if not _armed:
 		return
 	if not is_finite(controller.sample_time) or controller.sample_time < _latest_sample:
-		cancel()
-		return
-	if controller.sample_time == _latest_sample:
+		_fail(Failure.STALE)
 		return
 	var n := 0
 	while n < mini(count, controller.history_size()):
@@ -63,86 +68,108 @@ func feed(controller: RSController, count: int) -> void:
 		n += 1
 	if n == 0:
 		return
-	var cursor := _latest_sample
+	if controller.sample_time - controller.hist_time[controller.history_index(n - 1)] > MAX_BATCH_SPAN + 1e-8:
+		_fail(Failure.STALE)
+		return
 	for age in range(n - 1, -1, -1):
 		var index := controller.history_index(age)
-		var sample: float = controller.hist_time[index]
-		if not is_finite(sample) or sample <= cursor or sample - cursor > MAX_SILENCE:
-			cancel()
-			return
+		var stamp := controller.hist_time[index]
+		var dt := stamp - _latest_sample
+		var pose := _address_inverse * controller.motion_pose(controller.hist_quat[index])
 		var gyro := controller.motion_gyro(controller.hist_gyro[index])
-		backswing = clampf(backswing - gyro.x * (sample - cursor) / ANIMATION_ARC, 0.0, 1.0)
-		delivering = gyro.x > FULL_START * 0.25
-		cursor = sample
-		if _released_at == INF:
-			power_preview = maxf(power_preview, power_for(gyro.length(), _putt))
-	if cursor - controller.hist_time[controller.history_index(n - 1)] > _detector.max_batch_span:
-		cancel()
-		return
-	_latest_sample = cursor
-	_quiet = 0.0
-	_detector.feed(controller, n)
+		if not is_finite(dt) or dt <= 0.0 or dt > MAX_SILENCE or not pose.is_normalized() or not gyro.is_finite():
+			_fail(Failure.STALE)
+			return
+		_latest_sample = stamp
+		_quiet = 0.0
+		_sample(pose, gyro, dt)
+		if not _armed:
+			return
 
 
-func release(controller: RSController) -> void:
-	if not active() or _released_at != INF:
-		return
-	if _age < MIN_HOLD or _age >= MAX_HOLD:
-		cancel()
-		return
-	_released_at = _latest_sample
-	_twist = wrapf(controller.motion_roll() - _roll_start, -PI, PI)
-	_age = 0.0
-	if not _detector.is_swinging():
-		_finish()
+func _sample(pose: Quaternion, gyro: Vector3, dt: float) -> void:
+	var tip := pose * Vector3.FORWARD
+	var arc := PUTT_ARC if _putt else FULL_ARC
+	var takeback := PUTT_TAKEAWAY if _putt else FULL_TAKEAWAY
+	var cross := Vector3.FORWARD.cross(tip)
+	if _axis == Vector3.ZERO:
+		var distance := Vector3.FORWARD.angle_to(tip)
+		pose_arc = -clampf(distance / arc, 0.0, 1.0)
+		if distance < takeback or cross.length_squared() < 1e-8:
+			_previous_tip = tip
+			_previous_pose = pose
+			return
+		_axis = cross.normalized()
+	var tangent := _axis.cross(Vector3.FORWARD)
+	var along := tip.dot(tangent)
+	var previous := _previous_tip.dot(tangent)
+	_rate = -(pose * gyro).dot(_axis)
+	delivering = _rate > 0.1
+	pose_arc = clampf(-atan2(along, tip.dot(Vector3.FORWARD)) / arc, -1.0, 1.0)
+	var instant := power_for(_rate, _putt)
+	power_preview = lerpf(power_preview, instant, 1.0 - exp(-dt * (34.0 if instant > power_preview else 10.0)))
+	if previous > 0.0 and along <= 0.0:
+		var fraction := previous / (previous - along)
+		var crossing := _previous_tip.lerp(tip, fraction).normalized()
+		var speed := lerpf(_previous_rate, _rate, fraction)
+		if crossing.dot(Vector3.FORWARD) <= 0.0 or CLUB_LENGTH * crossing.distance_to(Vector3.FORWARD) > FACE_REACH:
+			_fail(Failure.MISSED)
+		elif speed <= (PUTT_START if _putt else FULL_START):
+			_fail(Failure.SLOW)
+		else:
+			output = map_shot(speed, _twist(_previous_pose.slerp(pose, fraction)), _putt)
+			power_preview = output.x
+			pose_arc = 0.0
+			_armed = false
+	_previous_tip = tip
+	_previous_pose = pose
+	_previous_rate = _rate
 
 
 func advance(delta: float) -> void:
-	if not active():
-		return
-	_age += delta
-	_quiet += delta
-	if _quiet >= MAX_SILENCE or _age >= (MAX_HOLD if _released_at == INF else RELEASE_WAIT):
-		cancel()
+	if _armed:
+		_quiet += delta
+		if _quiet >= MAX_SILENCE:
+			_fail(Failure.STALE)
 
 
 func cancel() -> void:
-	if _detector != null:
-		_detector.swing_finished.disconnect(_on_finished)
-	_detector = null
-	_candidate.clear()
+	_armed = false
 	output = Vector3.ZERO
+	failure = Failure.NONE
 	power_preview = 0.0
-	backswing = 0.0
+	pose_arc = 0.0
 	delivering = false
+	_quiet = 0.0
+	_axis = Vector3.ZERO
+	_previous_tip = Vector3.FORWARD
+	_previous_pose = Quaternion.IDENTITY
+	_rate = 0.0
+	_previous_rate = 0.0
 
 
-func _on_finished(_controller: RSController, summary: Dictionary) -> void:
-	var peak: float = summary["peak_time"]
-	if peak > _pressed_at and peak <= _released_at:
-		_candidate = summary
-	if _released_at != INF:
-		_finish()
+func prediction() -> Vector3:
+	return map_shot(_rate, _twist(_previous_pose), _putt)
 
 
-func _finish() -> void:
-	var shot := Vector3.ZERO
-	if not _candidate.is_empty():
-		shot = map_shot(_candidate["peak_rate"], _candidate["axis_body"], _candidate["duration"], _twist, _putt)
+func _fail(reason: Failure) -> void:
 	cancel()
-	output = shot
+	failure = reason
+
+
+static func _twist(pose: Quaternion) -> float:
+	# Swing/twist decomposition about the grip's tip axis, independent of address roll.
+	return wrapf(2.0 * atan2(-pose.z, pose.w), -PI, PI)
 
 
 static func power_for(rate: float, putt: bool) -> float:
 	var start := PUTT_START if putt else FULL_START
-	if rate < start:
-		return 0.0
-	return clampf((rate - start) / (3.2 if putt else 8.0), 0.05 if putt else 0.1, 1.0)
+	var limit := PUTT_MAX if putt else FULL_MAX
+	var scaled := clampf((rate - start) / (limit - start), 0.0, 1.0)
+	return pow(scaled, 1.7 if putt else 1.35)
 
 
-static func map_shot(rate: float, axis: Vector3, duration: float, twist: float, putt: bool) -> Vector3:
-	if axis.x < FORWARD_AXIS:
-		return Vector3.ZERO
-	var yaw := signf(axis.y) * deg_to_rad(clampf((duration - 0.35) * 10.0, -2.0, 2.0))
-	var side_spin := MAX_SIDE_SPIN * clampf(twist / MAX_TWIST, -1.0, 1.0) if not putt else 0.0
-	return Vector3(power_for(rate, putt), yaw, side_spin)
+static func map_shot(rate: float, twist: float, putt: bool) -> Vector3:
+	var face := clampf(twist / MAX_TWIST, -1.0, 1.0)
+	return Vector3(power_for(rate, putt), -face * (MAX_PUTT_YAW if putt else MAX_YAW),
+		0.0 if putt else -face * MAX_SIDE_SPIN)

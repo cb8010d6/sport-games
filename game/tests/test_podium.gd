@@ -81,7 +81,13 @@ func _math() -> void:
 				_check(podium._blocks[i].visible == (rank <= 3), "fourth step is visible only for a medal tie")
 				if rank <= 3:
 					var block := podium._blocks[i]
-					_check(is_equal_approx(block.position.y + (block.mesh as BoxMesh).size.y * 0.5, height), "feet meet the actual mesh surface, including buried bases")
+					var half_body := (block.mesh as BoxMesh).size.y * 0.5
+					var band := podium._bands[i]
+					var half_band := (band.mesh as BoxMesh).size.y * 0.5
+					var body_top := block.position.y + half_body
+					_check(is_equal_approx(block.position.y - half_body, -float(profile.buried)), "the body retains its configured bottom")
+					_check(is_equal_approx(band.position.y + half_band, height), "feet meet the medal surface")
+					_check(body_top > band.position.y - half_band and body_top < height, "body and band meet without competing top faces")
 					_check(podium._labels[i].text == str(rank) and podium._bands[i].material_override == podium._trims[rank - 1], "tied labels and medals match ranks")
 			_check(podium.get_child_count() == 12 and meshes == podium._blocks.map(func(block: MeshInstance3D) -> int: return block.mesh.get_instance_id()) and trims == podium._trims.map(func(trim: StandardMaterial3D) -> int: return trim.get_instance_id()), "present reuses nodes, meshes and materials")
 			for elapsed: float in [-1, 0, 1, 3, 6, 10]:
