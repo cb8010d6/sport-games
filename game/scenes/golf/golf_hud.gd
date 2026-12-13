@@ -11,11 +11,11 @@ static func club_name(state: RSGolfState) -> String:
 			return RSLang.t("推杆")
 		RSGolfShot.Mode.CHIP:
 			return RSLang.t("挖起杆 · 切杆")
-	return RSLang.t(CLUBS[state.club])
+	return RSLang.t("%s · 全挥") % RSLang.t(CLUBS[state.club])
 
 
 static func draw_player(game: RSPartyGame, hud: Control, state: RSGolfState, hole: int,
-		par: int, distance: float, lie: int, wind: Vector3, camera: Camera3D, k: float) -> void:
+		par: int, distance: float, lie: int, wind: Vector3, camera: Camera3D, k: float, tick: int, human: bool) -> void:
 	var size := hud.size
 	var numbers := RSUi.font_numeric()
 	game.draw_text(hud, RSLang.t("第 %d 洞 · 标准杆 %d") % [hole + 1, par],
@@ -31,21 +31,65 @@ static func draw_player(game: RSPartyGame, hud: Control, state: RSGolfState, hol
 	hud.draw_line(wind_at + arrow, wind_at + arrow.rotated(2.5) * 0.7, RSUi.ACCENT, 2.0 * k, true)
 	game.draw_text(hud, RSLang.t("%.1f 米/秒") % wind.length(),
 		Vector2(size.x - left, wind_at.y + 6.0 * k), 17.0 * k, RSUi.TEXT, false, true, numbers)
-	var bottom := size.y - 19.0 * k
+	var bottom := size.y - 22.0 * k
+	var ready := state.rules.ready() and not state.requested
+	if human and ready:
+		game.draw_box(hud, Rect2(Vector2(left, bottom - 91.0 * k),
+			Vector2(minf(size.x - left * 2.0, 500.0 * k), 101.0 * k)), RSUi.SURFACE)
+	var text_x := left * 1.75 if human and ready else left
+	var baseline := bottom - 64.0 * k if human and ready else bottom
 	game.draw_text(hud, RSLang.t("%s · %s · 第 %d 杆") % [
 		club_name(state), RSLang.t(RSGolfCourse.LIE_NAMES[lie]),
 		state.rules.stroke_count() + int(not state.done and not state.flying)],
-		Vector2(left, bottom - 26.0 * k), 22.0 * k, RSUi.TEXT)
-	if state.armed:
-		var width := minf(190.0 * k, size.x * 0.5)
-		var meter := Rect2(Vector2(left, bottom - 11.0 * k), Vector2(width, 8.0 * k))
-		game.draw_box(hud, meter, RSUi.PANEL_BG)
-		meter.size.x *= state.swing.power_preview
-		if meter.size.x > 0.0:
-			game.draw_box(hud, meter, RSUi.ACCENT)
-	elif not state.done and not state.flying:
-		game.draw_text(hud, RSLang.t("A 选杆 · B 按住挥动 · C 切换打法"),
-			Vector2(left, bottom), 16.0 * k, RSUi.TEXT_MUTED)
+		Vector2(text_x, baseline), 21.0 * k, RSUi.TEXT)
+	if not human:
+		return
+	if state.flying and state.trajectory != null and state.trajectory.length < 0 and state.trajectory.elapsed >= 15:
+		game.draw_pill(hud, RSLang.t("已触球，正在计算球路"), Vector2(size.x * 0.5, bottom - 60.0 * k), 18.0 * k, RSUi.ACCENT)
+	if ready:
+		var putting := state.stroke_mode == RSGolfShot.Mode.PUTT
+		var predicted := state.aim_preview.distance
+		var line := RSLang.t("预计滚动 %.1f 米") % predicted if putting else RSLang.t("预计落点 %.0f 米") % predicted
+		if not state.aim_preview.landing.is_finite():
+			line = RSLang.t("路线超出预测范围")
+		game.draw_text(hud, line, Vector2(text_x, bottom - 39.0 * k), 18.0 * k, RSUi.ACCENT)
+		if state.armed:
+			var width := minf(210.0 * k, size.x * 0.48)
+			var meter := Rect2(Vector2(text_x, bottom - 24.0 * k), Vector2(width, 7.0 * k))
+			game.draw_box(hud, meter, RSUi.PANEL_BG)
+			meter.size.x *= state.swing.power_preview
+			if meter.size.x > 0.0:
+				game.draw_box(hud, meter, RSUi.ACCENT)
+			var help := RSLang.t("后摆，再挥过球位 · C 取消")
+			game.draw_text(hud, help, Vector2(text_x, bottom), 16.0 * k, RSUi.TEXT_MUTED)
+		else:
+			var help := RSLang.t("A 选杆 · 球位点按 B · C 切换打法") if state.stroke_mode == RSGolfShot.Mode.FULL \
+				else RSLang.t("球位点按 B · C 切换打法")
+			game.draw_text(hud, help, Vector2(text_x, bottom - 17.0 * k), 16.0 * k, RSUi.TEXT_MUTED)
+			game.draw_text(hud, RSLang.t("长按 D 对准旗杆"), Vector2(text_x, bottom + 2.0 * k), 16.0 * k, RSUi.TEXT_MUTED)
+	var prompt := state.notice if tick < state.notice_until else ""
+	if prompt.is_empty() and hole == 0 and ready and not state.armed:
+		if state.guide == RSGolfState.Guide.AIM:
+			prompt = RSLang.t("先轻倾手柄，瞄准落点")
+		elif state.guide == RSGolfState.Guide.SWING:
+			prompt = RSLang.t("摆好击球姿势点按 B，再后摆挥回球位")
+	if not prompt.is_empty():
+		game.draw_pill(hud, prompt, Vector2(size.x * 0.5, bottom - 117.0 * k), 18.0 * k, RSUi.ACCENT)
+
+
+static func failure_text(reason: RSGolfSwing.Failure) -> String:
+	match reason:
+		RSGolfSwing.Failure.MISSED:
+			return RSLang.t("杆头偏离了球位，摆好姿势再按 B")
+		RSGolfSwing.Failure.SLOW:
+			return RSLang.t("触球太慢，点按 B 再挥一次")
+		RSGolfSwing.Failure.STALE:
+			return RSLang.t("动作信号中断，请重新挥杆")
+		RSGolfSwing.Failure.CANCELLED:
+			return RSLang.t("挥杆已取消")
+		RSGolfSwing.Failure.NO_TARGET:
+			return RSLang.t("未能出球，请调整瞄准后再试")
+	return ""
 
 
 static func card(game: RSPartyGame, overlay: Control, entries: Array[Dictionary], results: bool,
@@ -81,13 +125,16 @@ static func card(game: RSPartyGame, overlay: Control, entries: Array[Dictionary]
 		for j in holes.size():
 			var row: Dictionary = holes[j]
 			var label := "–"
+			var cap := ""
 			var tint := RSUi.TEXT_MUTED
 			if row["status"] >= RSGolfRules.Status.HOLED:
 				var relative := int(row["strokes"]) - int(row["par"])
 				tint = RSUi.GOOD if relative < 0 else (RSUi.HIGHLIGHT if relative > 0 else RSUi.TEXT)
-				var cap := _cap_reason(row["reason"]) if row["status"] == RSGolfRules.Status.CAPPED else ""
-				label = "%d (%s) / %d %s" % [row["strokes"], _relative(relative), row["points"], cap]
+				cap = _cap_reason(row["reason"]) if row["status"] == RSGolfRules.Status.CAPPED else ""
+				label = "%d (%s) / %d" % [row["strokes"], _relative(relative), row["points"]]
 			_cell(game, overlay, label, origin, column, j + 1, y, k, tint)
+			if not cap.is_empty():
+				_cell(game, overlay, cap, origin, column, j + 1, y + 14.0 * k, k, RSUi.TEXT_MUTED, 13.0)
 		_cell(game, overlay, "%d (%s)" % [entry["strokes"], _relative(entry["relative"])],
 			origin, column, 4, y, k, RSUi.TEXT)
 		_cell(game, overlay, str(entry["score"]), origin, column, 5, y, k, RSUi.ACCENT)
@@ -96,11 +143,15 @@ static func card(game: RSPartyGame, overlay: Control, entries: Array[Dictionary]
 
 
 static func _cell(game: RSPartyGame, overlay: Control, label: String, origin: float,
-		width: float, index: int, y: float, k: float, color: Color) -> void:
-	var font := RSUi.font_numeric()
-	var size := RSUi.fit_text_size(label, 19.0 * k, width - 8.0 * k, 27.0 * k, 27.0 * k, font, true)
+		width: float, index: int, y: float, k: float, color: Color, text_size := 19.0) -> void:
+	var font := RSUi.font() if text_size < 19.0 else RSUi.font_numeric()
+	var size := cell_font_size(label, width, k, font, text_size)
 	game.draw_text(overlay, label, Vector2(origin + width * index, y),
 		size / RSSettings.TEXT_SCALES[RSSettings.text_size], color, true, false, font)
+
+
+static func cell_font_size(label: String, width: float, k: float, font: Font, nominal: float) -> int:
+	return RSUi.fit_text_size(label, nominal * k, width - 8.0 * k, 20.0 * k, 27.0 * k, font, true)
 
 
 static func _cap_reason(reason: String) -> String:
