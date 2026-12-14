@@ -152,3 +152,4 @@
 |---|---|---|---|
 | [G-R1](https://github.com/cb8010d6/sport-games/issues/161) | 挥杆手感、瞄准与场内引导 | 已合并 | M4 |
 | [G-R2](https://github.com/cb8010d6/sport-games/issues/161) | 球场画面、落地特效与领奖台 | 已合并 | M4 |
+| [G-R3](https://github.com/cb8010d6/sport-games/issues/161#issuecomment-7677227491) | 挥杆后瞄准恢复与大厅点按教学 | 已提 PR [#169](https://github.com/cb8010d6/sport-games/pull/169) | G-R1 |
