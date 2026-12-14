@@ -1,4 +1,4 @@
-"""Run table-tennis rules, motion, doubles and two-map demos in isolated headless Godot."""
+"""Run table-tennis rules, motion, doubles, presentation/solo and two-map demos in isolated headless Godot."""
 
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ def main() -> None:
         ("test_table_tennis_doubles", None, "RS_TABLE_TENNIS_DOUBLES_TESTS"),
         ("test_table_tennis", 2, "RS_TABLE_TENNIS_TESTS"),
         ("test_table_tennis", 4, "RS_TABLE_TENNIS_TESTS"),
+        ("test_table_tennis_show", None, "RS_TABLE_TENNIS_SHOW_TESTS"),
+        ("test_table_tennis_show", 2, "RS_TABLE_TENNIS_SHOW_TESTS"),
+        ("test_table_tennis_show", 4, "RS_TABLE_TENNIS_SHOW_TESTS"),
     )
     for scene, demo, marker in suites:
         args = ["--", f"--demo={demo}"] if demo else []

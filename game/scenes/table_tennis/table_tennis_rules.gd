@@ -158,6 +158,14 @@ func score(side: int) -> int:
 	return points[side] * POINT_MULTIPLIER + (WIN_BONUS if finished and side == winner else 0)
 
 
+func match_point(side: int) -> bool:
+	## Whether the side's next point ends the match (the HUD's 赛点); false once it is over.
+	if finished or side < 0 or side > 1:
+		return false
+	var mine := points[side] + 1
+	return mine == HARD_CAP or (mine >= TARGET and mine - points[1 - side] >= WIN_MARGIN)
+
+
 static func side_of(player: int) -> int:
 	return player & 1
 

@@ -15,7 +15,6 @@ const SERVE_TIMEOUT := 8 * RSBallFlight.HZ
 const POINT_DELAY := roundi(0.8 * RSBallFlight.HZ)
 const RECONNECT_GRACE := 5 * RSBallFlight.HZ
 const BOT_SERVE_DELAY := roundi(0.50 * RSBallFlight.HZ)
-const BOT_MISS_CHANCE := 0.18
 const ASSIST_HOLD_MS := 150
 const ASSIST_POWER := 0.35 ## normalized stroke strength, with no spin request
 const ASSIST_WINDOW := roundi(0.35 * RSBallFlight.HZ) ## fixed ticks after B release
@@ -49,7 +48,8 @@ var rules := RSTableTennisRules.new()
 var flight := RSBallFlight.new(RSBallFlight.ball_table_tennis())
 var runners := PackedFloat32Array([0.0, 0.0])
 var _racket := RSBallFlight.racket_table_tennis()
-var _rng := RandomNumberGenerator.new()
+var _bots_ai: Array[RSTableTennisBot] = []
+var _bot_plan: RSTableTennisBot.Plan = null
 var _debt := 0.0
 var _phase_tick := 0
 var _tossing := false
@@ -69,6 +69,12 @@ var _disconnect_until := PackedInt32Array([-1, -1])
 var _waiting := false
 var _bot_decided := false
 var _previous := Vector3.ZERO
+var _last_hitter := -1
+var _last_speed := 0.0
+## Stats of the open point, then of the last finished one (for the highlight picker).
+var point_hits := 0 ## legal contacts so far, the serve included
+var point_start_tick := -1 ## tick of the serve contact, -1 before it
+var last_point := {"hits": 0, "smash": false, "start": -1, "end": -1, "winner": -1}
 
 
 func _init() -> void:
@@ -84,7 +90,6 @@ func _init() -> void:
 
 
 func reset(seed_value: int, first_server := 0, size := 1) -> void:
-	_rng.seed = seed_value
 	rules.start(first_server, size)
 	_debt = 0.0
 	var count := size * 2
@@ -97,8 +102,11 @@ func reset(seed_value: int, first_server := 0, size := 1) -> void:
 	_online.resize(count)
 	_disconnect_until.resize(count)
 	_sensors.clear()
+	_bots_ai.clear()
+	last_point = {"hits": 0, "smash": false, "start": -1, "end": -1, "winner": -1}
 	for player in count:
 		_sensors.append(RSTableTennisSwing.new())
+		_bots_ai.append(RSTableTennisBot.new(seed_value, player))
 		runners[player] = (1.0 if player < 2 else -1.0) * side_sign(player) * PARTNER_CLEARANCE if size == 2 else 0.0
 	_last_hand.fill(-1)
 	_feedback.fill(Timing.NONE)
@@ -107,6 +115,15 @@ func reset(seed_value: int, first_server := 0, size := 1) -> void:
 	_disconnect_until.fill(-1)
 	_waiting = false
 	_begin_point()
+
+
+func configure_bot(participant: int, tier: RSTableTennisBot.Level, error_scale: float, ability: float) -> void:
+	## Call after reset(). Demo, filler and party computers keep the normal tier.
+	_bots_ai[participant].configure(tier, error_scale, ability)
+
+
+func bot(participant: int) -> RSTableTennisBot:
+	return _bots_ai[participant]
 
 
 func set_player(participant: int, computer: bool, connected: bool) -> void:
@@ -345,6 +362,11 @@ func _begin_point() -> void:
 	_ideal_tick = -INF
 	_receive_x = INF
 	_bot_decided = false
+	_bot_plan = null
+	_last_hitter = -1
+	_last_speed = 0.0
+	point_hits = 0
+	point_start_tick = -1
 	_park_ball()
 
 
@@ -379,6 +401,7 @@ func _serve_tick() -> void:
 					_pressed_ms = -1
 					_assist_until = -1
 					rules.hit(participant)
+					_note_hit(participant)
 					_forecast_return()
 					flight.step()
 					return
@@ -420,6 +443,7 @@ func _rally_tick() -> void:
 					_record_hand(participant, strike)
 				_bot_decided = false
 				rules.hit(participant)
+				_note_hit(participant)
 				_forecast_return()
 	flight.step()
 	if not rules.finished and rules.phase != RSTableTennisRules.Phase.POINT_OVER:
@@ -483,20 +507,34 @@ func _forecast_return() -> void:
 func _bot_will_hit(participant: int, at: Vector3) -> bool:
 	if not _bots[participant] or _bot_decided or at.z * side_sign(participant) < HALF_LENGTH * 0.8:
 		return false
+	var brain := _bots_ai[participant]
+	if rules.tick - _shot_tick < brain.reaction_ticks():
+		return false # Still reacting: a ball that leaves the window meanwhile is missed.
 	_bot_decided = true
-	return _rng.randf() >= BOT_MISS_CHANCE
+	_bot_plan = brain.decide(at.y)
+	return _bot_plan.hit
 
 
 func _return_ball(participant: int, strike: RSTableTennisSwing.Strike) -> bool:
 	var at := flight.position()
 	var target := Vector3(-at.x * 0.18, TABLE_TOP, -side_sign(participant) * HALF_LENGTH * 0.69)
 	var distance := absf(target.z - at.z)
+	var plan := _bot_plan if strike == null else null
 	if strike != null:
 		target.x += distance * tan(_yaw_for(strike)) * side_sign(participant)
+	elif plan != null:
+		target.x = clampf(target.x + plan.offset.x, -HALF_WIDTH, HALF_WIDTH)
+		target.z -= plan.offset.y * side_sign(participant)
 	var flat := Vector3(target.x - at.x, 0.0, target.z - at.z)
 	var speed := _mapped_speed(strike.power) if strike != null else 3.15 + flat.length() * 0.59
 	var spin := _spin_for(strike, participant) if strike != null else Vector3.ZERO
-	var aimed := flight.aim(at, target, speed, spin, strike == null, 4)
+	var lob := strike == null
+	if plan != null:
+		spin = Vector3(-side_sign(participant) * plan.spin * TOPSPIN_MAX, 0.0, 0.0) # topspin
+		if plan.smash:
+			speed = RSTableTennisBot.SMASH_SPEED
+			lob = false
+	var aimed := flight.aim(at, target, speed, spin, lob, 4)
 	if aimed == Vector3.ZERO:
 		aimed = flat.normalized() * 3.6 + Vector3.UP * 1.9 if strike == null \
 			else flat.normalized() * speed * 0.8 + Vector3.UP * speed * 0.43
@@ -575,8 +613,22 @@ static func _apply_contact(ledger: RSTableTennisRules, kind: int, id: StringName
 		ledger.out()
 
 
+func _note_hit(participant: int) -> void:
+	if rules.phase >= RSTableTennisRules.Phase.POINT_OVER:
+		return
+	if point_hits == 0:
+		point_start_tick = rules.tick
+	point_hits += 1
+	_last_hitter = participant
+	_last_speed = flight.velocity().length()
+
+
 func _finish_point() -> void:
 	if rules.phase in [RSTableTennisRules.Phase.POINT_OVER, RSTableTennisRules.Phase.MATCH_OVER]:
+		var winner := -1 if rules.is_let else rules.point_winner
+		var smash := _last_hitter >= 0 and winner == RSTableTennisRules.side_of(_last_hitter) \
+			and point_hits > 1 and _last_speed >= RSTableTennisHighlight.SMASH_SPEED
+		last_point = {"hits": point_hits, "smash": smash, "start": point_start_tick, "end": rules.tick, "winner": winner}
 		_phase_tick = rules.tick + 1
 		_pending.fill(null)
 		_pressed_ms = -1
