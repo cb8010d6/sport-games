@@ -124,6 +124,7 @@ game/assets/<类别>/... 本项目素材（来源记录见 docs/ASSETS.md）
 | 文案 | 节点里 `tr("中文")`，静态代码里 `RSLang.t("中文")`；英文在 `game/i18n/en.json` | 直接写英文、拼接句子 |
 | 材质、道具 | `RSPbr.surface / standard`，`RSProps.place`（MultiMesh 批量） | 每个物体一个材质、一个节点 |
 | 水面 | `RSWater`（共享波浪数学）、`RSWaterSurface`（水面与同一游戏时钟的高度查询）、`RSWaterWake`（固定容量尾迹、`splash` 浪花） | 项目另写波浪公式或独立计时的水面 / 尾迹 |
+| 场地线 | `RSCourtLines.material(layout, base_id, plane_size, params)`：共享 `court_surface` 着色器在扫描底材上画带磨损的场线（网球 / 乒乓台面 / 沙排标准尺寸，`segments` / `extent` 可单独取） | 把场线烘进贴图，或项目另写画线着色器 |
 | 场馆构件 | `RSArena`（看台 / 围挡）、`RSArenaLights`（灯架）、`RSScoreboard`（记分牌）、`RSCrowd.fill_seats`（按座位填观众）、`RSArenaHall`（室内壳与环境） | 项目自建通用场馆构件或绕开 `RSSettings` 的室内效果 |
 | 人物 | `RSHumanRig` 子类（MPFB 角色，FK / IK 姿态） | 另做一套骨骼控制 |
 | 人物服装 | `RSOutfit.path(sport, avatar)` 选共享角色路径，`slots` 和 `paint` 按原始材质名称查找和覆盖表面 | 每个项目重复查找材质槽 |
