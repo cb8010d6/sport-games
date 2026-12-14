@@ -11,6 +11,9 @@ const AIM := {"kind": "aim", "text": "轻轻转动手柄，练习瞄准"}
 const BOOST := {"kind": "hold_b", "text": "按住 B，练习加速"}
 const DRAW := {"kind": "draw", "text": "按住 A 拉弓一秒，再松开"}
 const THROW := {"kind": "throw", "text": "按住 B 挥动手柄，再松开出手"}
+const TAP_SWING := {"kind": "tap_swing", "text": "摆好击球姿势点按 B，再后摆挥回球位"}
+const TAKEAWAY_ANGLE := 0.13 ## rad from the tapped pose
+const RETURN_ANGLE := 0.075 ## rad of lateral tolerance when sweeping through the starting pose
 const SWING := {"kind": "swing", "text": "像挥拍一样快速挥动手柄（正手或反手都可以）"}
 const JUMP := {"kind": "jump", "text": "快速向上抬手柄，练习起跳"}
 const GRAB := {"kind": "hold_b", "text": "按住 B，练习空中抓板"}
@@ -34,6 +37,9 @@ var _left_hand := false
 var _swing := RSSwingDetector.new()
 var _swung := false
 var _swung_epoch := -1
+var _address := Vector3.ZERO
+var _back_direction := Vector3.ZERO
+var _previous_tip := Vector3.ZERO
 
 
 func _init(game_id: String) -> void:
@@ -84,6 +90,7 @@ func _begin_step(c: RSController) -> void:
 	_peak = 0.0
 	_swing.reset()
 	_swung = false
+	_address = Vector3.ZERO
 	_sample_at_start = c.sample_time
 	_last_sample = c.sample_time
 	_stale = 0.0
@@ -92,6 +99,8 @@ func _begin_step(c: RSController) -> void:
 func instruction() -> String:
 	if not finished and _left_hand and steps[index]["kind"] == "right":
 		return RSLang.t("向左倾斜手柄，并保持片刻")
+	if not finished and _address != Vector3.ZERO:
+		return RSLang.t("后摆，再向前挥过球位")
 	return RSLang.t(steps[index]["text"]) if not finished else RSLang.t("教学完成，回到舒适握姿后按 A 准备")
 
 
@@ -107,6 +116,7 @@ func update(c: RSController, delta: float) -> void:
 	if not started or finished:
 		return
 	if not c.connected:
+		_address = Vector3.ZERO
 		_hold = 0.0
 		_held = false
 		_held_for = 0.0
@@ -156,6 +166,9 @@ func update(c: RSController, delta: float) -> void:
 		"throw":
 			if _held:
 				_peak = maxf(_peak, _motion_peak(c, false))
+		"tap_swing":
+			_practice_return(c)
+			return
 		"swing":
 			_swing.feed_new(c)
 			# A later sample in this batch may have reset the detector again.
@@ -182,6 +195,14 @@ func on_button(c: RSController, button: int, pressed: bool) -> void:
 	if finished or not practicing or not c.connected:
 		return
 	var kind: String = steps[index]["kind"]
+	if kind == "tap_swing":
+		if pressed and button == RSController.BTN_B and c.history_size() > 0 \
+				and (_stale < 0.3 or c.sample_time > _last_sample):
+			_address = c.motion_orientation() * Vector3.FORWARD
+			_previous_tip = _address
+			_back_direction = Vector3.ZERO
+			_sample_at_start = c.sample_time
+		return
 	var expected := RSController.BTN_A if kind == "draw" else RSController.BTN_B
 	if kind not in ["draw", "throw", "hold_b"] or button != expected:
 		return
@@ -197,6 +218,33 @@ func on_button(c: RSController, button: int, pressed: bool) -> void:
 			_pass(c)
 		_held = false
 		_held_for = 0.0
+
+
+func _practice_return(c: RSController) -> void:
+	if _address == Vector3.ZERO:
+		return
+	if _stale >= 0.3 or c.sample_time - _sample_at_start >= 0.3:
+		_address = Vector3.ZERO
+		return
+	# A whole swing can arrive between two lobby frames. Consume samples in time order.
+	var count := 0
+	while count < c.history_size() and c.hist_time[c.history_index(count)] > _sample_at_start:
+		count += 1
+	for age in range(count - 1, -1, -1):
+		var index_in_ring := c.history_index(age)
+		var tip := c.motion_pose(c.hist_quat[index_in_ring]) * Vector3.FORWARD
+		if _back_direction == Vector3.ZERO:
+			if _address.angle_to(tip) >= TAKEAWAY_ANGLE:
+				_back_direction = tip.slide(_address).normalized()
+		elif tip.dot(_back_direction) <= 1e-6:
+			var closest := Geometry3D.get_closest_point_to_segment(_address, _previous_tip, tip)
+			var crossed := closest.dot(_address) > 0.0 and closest.angle_to(_address) <= RETURN_ANGLE
+			_address = Vector3.ZERO
+			if crossed:
+				_pass(c)
+			return
+		_previous_tip = tip
+	_sample_at_start = c.sample_time
 
 
 func _on_swing_peaked(swing: Dictionary) -> void:
@@ -247,6 +295,8 @@ class Demo extends Control:
 		var angle := 0.35 * maxf(wave, 0.0) if kind == "right" else (0.35 * wave if kind == "aim" else 0.0)
 		if kind == "swing":
 			angle = 0.65 * wave
+		elif kind == "tap_swing":
+			angle = 0.65 * sin(TAU * clampf((phase - 0.18) / 0.82, 0.0, 1.0))
 		if lesson != null and lesson._left_hand:
 			angle = -angle
 		var at := size * 0.5 + Vector2(0, -16.0 * maxf(wave, 0.0) if kind in ["jump", "throw"] else 0.0)
@@ -257,5 +307,6 @@ class Demo extends Control:
 		draw_style_box(_body, Rect2(-35, -29, 70, 58))
 		draw_rect(Rect2(-24, -19, 48, 18), Color("0f172a"))
 		var button := "A" if kind == "draw" else "B"
-		draw_circle(Vector2(0, 15), 10, Color("22c55e") if kind in ["draw", "throw", "hold_b"] and phase < 0.6 else Color("64748b"))
+		var pressed := (kind in ["draw", "throw", "hold_b"] and phase < 0.6) or (kind == "tap_swing" and phase < 0.14)
+		draw_circle(Vector2(0, 15), 10, Color("22c55e") if pressed else Color("64748b"))
 		draw_string(RSUi.font(), Vector2(-5, 20), button, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)

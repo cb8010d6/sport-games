@@ -1,6 +1,7 @@
 extends Node
 ## Rules plus real shell checks. Run through tools/test_golf.py with disposable user data.
 const RuleCases := preload("res://tests/golf_rule_cases.gd")
+const AimCases := preload("res://tests/golf_aim_cases.gd")
 const PhysicsFixture := preload("res://tests/golf_physics_fixture.gd")
 
 var _game: RSGolfGame
@@ -102,7 +103,7 @@ func _launch_configuration_checks() -> void:
 	human.c = RSController.new()
 	human.c.kind = "phone"
 	_game.demo = 0
-	_check(RSTutorial.new("golf").steps == [RSTutorial.AIM, RSTutorial.THROW], "golf loads both approved tutorial steps")
+	_check(RSCatalog.lessons("golf") == PackedStringArray(["AIM", "TAP_SWING"]), "golf teaches a tap followed by a return swing")
 	module.ready = false
 	_check(RSSolo.goals("golf").is_empty() and not _game.can_record(human), "hidden golf cannot start a challenge or record")
 	module.ready = true
@@ -363,6 +364,7 @@ func _m2_checks() -> void:
 	_game.ui.pause.close()
 	_motion(p, Vector3.ZERO, 12)
 	_check(not state.armed and not state.requested, "pause disarms even after B is up")
+	AimCases.run(_game, p, _check)
 	_control_feedback(p, state)
 	_queue_swing(p, Vector3(8.0, 0.0, 0.0))
 	_check(state.requested and is_equal_approx(state.human_shot.x, RSGolfSwing.power_for(8.0, false)),
@@ -476,19 +478,6 @@ static func _hands_on_club(rig: RSGolferRig) -> bool:
 
 
 func _control_feedback(p: RSPartyGame.Player, state: RSGolfState) -> void:
-	_game._player_recentered(p)
-	var heading := state.heading
-	for i in 10:
-		_orientation(p, Quaternion(Vector3.BACK, deg_to_rad(3.0)))
-		_game._advance_input(p, 0.016)
-	_check(state.heading == heading, "repeated slight tremor is inside the captured aim deadzone")
-	for i in 20:
-		_orientation(p, Quaternion(Vector3.BACK, deg_to_rad(16.0)))
-		_game._advance_input(p, 0.016)
-	_check(state.heading.angle_to(heading) > 0.001 and state.heading.angle_to(heading) < deg_to_rad(3.0),
-		"tilt makes a bounded fine adjustment")
-	_game._player_recentered(p)
-	_check(state.heading.is_equal_approx(heading), "D's recenter event aims at the same flag")
 	_game._player_button(p, RSController.BTN_B, true)
 	var at_address := state.rig.face_position()
 	_check(at_address.distance_to(state.position) < 0.001, "the visible clubface meets the ball at calibrated address")
@@ -511,14 +500,13 @@ func _control_feedback(p: RSPartyGame.Player, state: RSGolfState) -> void:
 	ControllerHub.controller_connected.emit(p.c)
 	_game._player_button(p, RSController.BTN_B, false)
 	_check(not state.requested and not state.armed and state.aim_waiting, "reconnect cannot release an old swing")
-	_orientation(p, Quaternion(Vector3.BACK, deg_to_rad(28.0)))
-	_game._advance_input(p, 0.04)
-	_check(not state.aim_waiting and state.heading.is_equal_approx(before_reconnect), "first fresh reconnect sample captures a new neutral aim")
-
-
-func _orientation(p: RSPartyGame.Player, pose: Quaternion) -> void:
-	p.c.push_sample(p.c.sample_time + 0.005, pose, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+	p.c.push_sample(p.c.sample_time + 0.005, Quaternion(Vector3.BACK, deg_to_rad(28.0)),
+		Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 	_game._on_samples_received(p.c, 1)
+	_check(state.aim_waiting, "a single reconnect sample cannot establish a steady grip")
+	for i in 4:
+		_motion(p, Vector3.ZERO, 12)
+	_check(not state.aim_waiting and state.heading.is_equal_approx(before_reconnect), "a stable grip after reconnect captures a neutral aim")
 
 
 func _feedback_math() -> void:
