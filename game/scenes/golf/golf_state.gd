@@ -296,6 +296,10 @@ class Visual extends RefCounted:
 		landing.queue_free()
 
 const REACHES := RSGolfShot.REACHES
+const AIM_SETTLE_SECONDS := 0.18 ## continuous fresh samples required after a cancelled stroke
+const AIM_STILL_RATE := 0.40 ## rad/s, tolerate small hand tremors
+const AIM_STILL_ARC := deg_to_rad(2.0)
+const AIM_SAMPLE_GAP := 0.10 ## s, one isolated sample is not a steady hold
 enum Guide { AIM, SWING, DONE }
 
 var rules := RSGolfRules.new()
@@ -317,6 +321,9 @@ var aim_preview := RSGolfAimPreview.new()
 var filtered_axes := Vector2.ZERO
 var aim_waiting := false
 var aim_quiet := 0.0
+var aim_still := 0.0
+var _aim_sample_time := -INF
+var _steady_pose := Quaternion.IDENTITY
 var guide := Guide.AIM
 var guide_progress := 0.0
 var notice := ""
@@ -424,6 +431,46 @@ func cancel_input() -> void:
 	armed = false
 	requested = false
 	_command = null
+
+
+func wait_for_neutral() -> void:
+	aim_waiting = true
+	filtered_axes = Vector2.ZERO
+	aim_still = 0.0
+	_aim_sample_time = -INF
+
+
+func capture_aim(controller: RSController) -> void:
+	_steady_pose = controller.motion_orientation()
+	stick.capture(_steady_pose)
+	filtered_axes = Vector2.ZERO
+	aim_waiting = false
+	aim_quiet = 0.0
+	aim_still = 0.0
+	_aim_sample_time = controller.sample_time
+
+
+func observe_aim(controller: RSController, count: int) -> void:
+	# Use the sensor clock, not render frames. A repeated packet cannot establish a new grip.
+	for age in range(mini(count, controller.history_size()) - 1, -1, -1):
+		var index := controller.history_index(age)
+		var stamp := controller.hist_time[index]
+		var dt := stamp - _aim_sample_time
+		if dt == 0.0:
+			continue
+		var pose := controller.motion_pose(controller.hist_quat[index])
+		if is_finite(_aim_sample_time) and (dt < 0.0 or dt >= RSGolfSwing.MAX_SILENCE):
+			wait_for_neutral()
+		if dt <= 0.0 or dt > AIM_SAMPLE_GAP or controller.hist_gyro[index].length() > AIM_STILL_RATE \
+				or _steady_pose.angle_to(pose) > AIM_STILL_ARC:
+			_steady_pose = pose
+			aim_still = 0.0
+		else:
+			aim_still += dt
+		_aim_sample_time = stamp
+		if aim_waiting and aim_still >= AIM_SETTLE_SECONDS:
+			stick.capture(pose)
+			aim_waiting = false
 
 
 func launch(target: Vector3, bot_putt := false) -> bool:

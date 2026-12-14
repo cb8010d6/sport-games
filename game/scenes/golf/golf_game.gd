@@ -11,6 +11,8 @@ const NEXT_INTRO := 2.0
 const AIM_RATE := deg_to_rad(20.0) ## maximum radians per second for full aim
 const PUTT_AIM_RATE := deg_to_rad(12.0)
 const AIM_DEADZONE := deg_to_rad(6.5)
+const AIM_LOWER_HOLD := 0.10 ## s at a deliberate forward tilt before steering
+const ADDRESS_PITCH := deg_to_rad(-35.0) ## beyond the full travel of the aim stick
 const AIM_BLEND := 15.0 ## smoothing rate, 1/s
 const AIM_DISTANCE_RATE := 12.0 ## m/s
 const PUTT_DISTANCE_RATE := 2.5 ## m/s
@@ -349,8 +351,7 @@ func _player_button(p: Player, button: int, pressed: bool) -> void:
 		return
 	var state := _state(p)
 	if button == RSController.BTN_C and pressed and state.armed:
-		state.cancel_input()
-		_notice(state, RSGolfHud.failure_text(RSGolfSwing.Failure.CANCELLED))
+		_cancel_player_input(p)
 		_send_status(p)
 		return
 	if not state.rules.ready() or state.requested:
@@ -362,7 +363,8 @@ func _player_button(p: Player, button: int, pressed: bool) -> void:
 		_cycle_mode(state)
 	elif button == RSController.BTN_B:
 		if pressed and not state.armed:
-			if state.aim_waiting or state.aim_quiet >= RSGolfSwing.MAX_SILENCE:
+			# An explicit tap can capture the next grip while automatic aiming is settling.
+			if state.aim_quiet >= RSGolfSwing.MAX_SILENCE:
 				_notice(state, RSGolfHud.failure_text(RSGolfSwing.Failure.STALE))
 				return
 			if state.guide == RSGolfState.Guide.AIM:
@@ -385,13 +387,13 @@ func _on_samples_received(controller: RSController, count: int) -> void:
 		return
 	var state := _state(p)
 	state.aim_quiet = 0.0
-	if state.aim_waiting:
-		_capture_aim(p)
 	if state.armed:
 		state.swing.feed(controller, count)
 		_consume_swing(state)
 		if not state.armed:
 			_send_status(p)
+	elif state.rules.ready() and not state.requested:
+		state.observe_aim(controller, count)
 
 
 func _consume_swing(state: RSGolfState) -> void:
@@ -403,6 +405,7 @@ func _consume_swing(state: RSGolfState) -> void:
 	else:
 		_notice(state, RSGolfHud.failure_text(state.swing.failure))
 		state.cancel_input()
+		state.wait_for_neutral()
 
 
 func _advance_input(p: Player, delta: float) -> void:
@@ -414,7 +417,12 @@ func _advance_input(p: Player, delta: float) -> void:
 		if not state.armed:
 			_send_status(p)
 	elif not state.requested and state.rules.ready() and not state.aim_waiting and state.aim_quiet < RSGolfSwing.MAX_SILENCE:
-		var axes := state.stick.stick(p.c.motion_orientation())
+		var pose := p.c.motion_orientation()
+		var axes := state.stick.stick(pose)
+		# Passing through forward tilt on the way down to address must not move the target.
+		if axes.y < 0.0 and (state.aim_still < AIM_LOWER_HOLD or state.stick.tilt(pose).y <= ADDRESS_PITCH):
+			state.filtered_axes = Vector2.ZERO
+			return
 		state.filtered_axes = state.filtered_axes.lerp(axes, 1.0 - exp(-delta * AIM_BLEND))
 		if is_zero_approx(axes.x):
 			state.filtered_axes.x = 0.0
@@ -452,7 +460,7 @@ func _prepare_aim(p: Player) -> void:
 	var aim := _flat(course.aim_point(hole_index, state.position, _reach(state)) - state.position)
 	state.target_distance = clampf(aim.length(), 0.25, _reach(state))
 	state.heading = aim.normalized() if aim.length_squared() > 0.001 else course.tee_dir(hole_index)
-	_capture_aim(p)
+	state.capture_aim(p.c)
 	state.aim_preview.invalidate()
 
 
@@ -524,6 +532,7 @@ func _shoot(p: Player) -> void:
 			_audio.shot(putting)
 		_send_status(p)
 	elif manual and state.rules.ready():
+		state.wait_for_neutral()
 		_notice(state, RSGolfHud.failure_text(RSGolfSwing.Failure.NO_TARGET))
 
 
@@ -617,7 +626,7 @@ func _send_status(p: Player) -> void:
 func _player_recentered(p: Player) -> void:
 	var state := _state(p)
 	state.cancel_input()
-	_capture_aim(p)
+	state.capture_aim(p.c)
 	if phase == Phase.PLAY and course != null and state.rules.ready():
 		var flag := _flat(course.pin_pos(hole_index) - state.position)
 		if flag.length_squared() > 0.001:
@@ -637,29 +646,22 @@ func _on_controller_disconnected(controller: RSController) -> void:
 	var p: Player = players.get(controller.id)
 	if p != null:
 		_cancel_player_input(p)
-		_state(p).aim_waiting = true
+		_state(p).wait_for_neutral()
 
 
 func _on_controller_connected(controller: RSController) -> void:
 	var p: Player = players.get(controller.id)
 	if p != null:
 		var state := _state(p)
-		state.aim_waiting = true
-		state.filtered_axes = Vector2.ZERO
-
-
-func _capture_aim(p: Player) -> void:
-	var state := _state(p)
-	state.stick.capture(p.c.motion_orientation())
-	state.filtered_axes = Vector2.ZERO
-	state.aim_quiet = 0.0
-	state.aim_waiting = false
+		state.wait_for_neutral()
+		state.aim_quiet = RSGolfSwing.MAX_SILENCE
 
 
 func _cancel_player_input(p: Player) -> void:
 	var state := _state(p)
 	if state.armed or state.requested:
 		_notice(state, RSGolfHud.failure_text(RSGolfSwing.Failure.CANCELLED))
+		state.wait_for_neutral()
 	state.cancel_input()
 
 
